@@ -1,0 +1,53 @@
+#!/bin/sh
+
+echo "Welcome to the"
+echo "                    ,,           ,,                 "
+echo "                  \`7MM          *MM                 "
+echo "                    MM           MM                 "
+echo " ,p6\"bo   ,6\"Yb.    MM  ,pW\"Wq.  MM,dMMb.   ,6\"Yb.  "
+echo "6M'  OO  8)   MM    MM 6W'   \`Wb MM    \`Mb 8)   MM  "
+echo "8M        ,pm9MM    MM 8M     M8 MM     M8  ,pm9MM  "
+echo "YM.    , 8M   MM    MM YA.   ,A9 MM.   ,M9 8M   MM  "
+echo " YMbmd'  \`Moo9^Yo..JMML.\`Ybmd9'  P^YbmdP'  \`Moo9^Yo."
+echo ""
+echo "                                  authentication server!"
+echo ""
+echo "------------------------------------------------------------------------------"
+echo "🔐 LPS AUTHENTICATION & DIRECTORY SERVICES (LDAP + KERBEROS)"
+echo "------------------------------------------------------------------------------"
+echo "  • Kerberos KDC Realm       : LPS.UFRJ.BR (auth-server.lps.ufrj.br)"
+echo "  • OpenLDAP Base DN         : dc=lps,dc=ufrj,dc=br"
+echo "  • Server Hostname & IP     : auth-server.lps.ufrj.br (146.164.147.3)"
+echo ""
+echo "⚙️  MANAGEMENT & COMMANDS:"
+echo "  • Manage Users             : sudo auth-user --help"
+echo "      - List principals      : sudo auth-user list"
+echo "      - Create user          : sudo auth-user create <username>"
+echo "      - Delete user          : sudo auth-user delete <username>"
+echo "      - Reset password       : sudo auth-user reset-password <username>"
+echo ""
+echo "  • Backup & Restore DBs     : sudo auth-backup --help"
+echo "      - Dump databases       : sudo auth-backup dump"
+echo "      - Restore from backup  : sudo auth-backup restore"
+echo ""
+echo "  • Service status           : systemctl status slapd krb5-kdc krb5-admin-server"
+echo "------------------------------------------------------------------------------"
+echo ""
+echo "Current Service Status:"
+echo ""
+if systemctl is-active --quiet slapd 2>/dev/null; then
+    echo "  [●] OpenLDAP (slapd)      : ACTIVE and RUNNING."
+else
+    echo "  [○] OpenLDAP (slapd)      : INACTIVE or STOPPED."
+fi
+
+if systemctl is-active --quiet krb5-kdc 2>/dev/null; then
+    echo "  [●] Kerberos KDC (krb5)   : ACTIVE and RUNNING."
+else
+    echo "  [○] Kerberos KDC (krb5)   : INACTIVE or STOPPED."
+fi
+echo ""
+echo "Staff members contact information:"
+echo "   - Joao Victor da Fonseca Pinto <jodafons@lps.ufrj.br>"
+echo "   - Natanael Junior <natmourajr@lps.ufrj.br>"
+echo ""

@@ -1,0 +1,148 @@
+#!/usr/bin/env python3
+"""
+auth-backup: Command-line tool to dump and restore LDAP and Kerberos databases
+Built with Typer and Rich. Supports -h and --help.
+"""
+
+import sys
+import os
+import shutil
+import subprocess
+from pathlib import Path
+from typing import Optional
+import typer
+from rich.console import Console
+
+app = typer.Typer(
+    help="auth-backup - Backup and restore OpenLDAP and Kerberos databases.",
+    context_settings={"help_option_names": ["-h", "--help"]},
+    add_completion=False,
+)
+console = Console()
+
+DEFAULT_BACKUP_DIR = Path("/mnt/market_place/data")
+LOCAL_DATA_DIR = Path("/etc/auth-server/backups")
+
+
+def check_root():
+    if os.geteuid() != 0:
+        console.print("[bold red]Error:[/bold red] This command must be executed as root (or with sudo).")
+        raise typer.Exit(code=1)
+
+
+@app.command("dump")
+def dump_databases(
+    target_dir: Optional[str] = typer.Option(
+        None, "-d", "--target-dir", help="Target directory for LDIF and Kerberos dump files"
+    ),
+    backup_to_nfs: bool = typer.Option(
+        True, "--nfs/--no-nfs", help="Copy backups to shared NFS market_place directory if accessible"
+    ),
+):
+    """Dump OpenLDAP (cn=config & dc=lps,dc=ufrj,dc=br) and Kerberos KDB databases."""
+    check_root()
+    out_dir = Path(target_dir) if target_dir else Path("/tmp/auth_dump")
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    console.print(f"[bold blue]Starting authentication database backup to {out_dir}...[/bold blue]")
+
+    # 1. OpenLDAP Dump
+    config_ldif = out_dir / "config.ldif"
+    data_ldif = out_dir / "lps.ufrj.br.ldif"
+
+    console.print("[+] Exporting OpenLDAP cn=config...")
+    res1 = subprocess.run(["slapcat", "-b", "cn=config"], stdout=open(config_ldif, "w"), stderr=subprocess.PIPE, text=True)
+    if res1.returncode != 0:
+        console.print(f"[bold red]Failed to export cn=config:[/bold red] {res1.stderr}")
+
+    console.print("[+] Exporting OpenLDAP dc=lps,dc=ufrj,dc=br...")
+    res2 = subprocess.run(["slapcat", "-b", "dc=lps,dc=ufrj,dc=br"], stdout=open(data_ldif, "w"), stderr=subprocess.PIPE, text=True)
+    if res2.returncode != 0:
+        console.print(f"[bold red]Failed to export dc=lps,dc=ufrj,dc=br:[/bold red] {res2.stderr}")
+
+    # 2. Kerberos KDB Dump
+    kdb_file = out_dir / "lps.ufrj.br.krb5"
+    console.print("[+] Exporting Kerberos database with kdb5_util dump...")
+    res3 = subprocess.run(["kdb5_util", "dump", "-verbose", str(kdb_file)], capture_output=True, text=True)
+    if res3.returncode != 0:
+        console.print(f"[bold red]Failed to dump Kerberos database:[/bold red] {res3.stderr}")
+
+    # Clean dump_ok artifact if created
+    dump_ok = Path(f"{kdb_file}.dump_ok")
+    if dump_ok.exists():
+        dump_ok.unlink()
+
+    console.print("[bold green]✔[/bold green] Local database dump completed successfully!")
+
+    # 3. Copy to NFS if enabled and available
+    if backup_to_nfs and DEFAULT_BACKUP_DIR.exists():
+        console.print(f"[+] Syncing backups to {DEFAULT_BACKUP_DIR}...")
+        for f in [config_ldif, data_ldif, kdb_file]:
+            if f.exists():
+                shutil.copy2(f, DEFAULT_BACKUP_DIR / f.name)
+        console.print(f"[bold green]✔[/bold green] Synced files to {DEFAULT_BACKUP_DIR}")
+    elif backup_to_nfs:
+        console.print(f"[yellow]Notice:[/yellow] Shared NFS directory {DEFAULT_BACKUP_DIR} is not mounted.")
+
+
+@app.command("restore")
+def restore_databases(
+    source_dir: Optional[str] = typer.Option(
+        None, "-s", "--source-dir", help="Directory containing config.ldif, lps.ufrj.br.ldif, and lps.ufrj.br.krb5"
+    ),
+    force: bool = typer.Option(False, "-f", "--force", help="Proceed without interactive confirmation"),
+):
+    """Restore OpenLDAP and Kerberos databases from dump files."""
+    check_root()
+    src = Path(source_dir) if source_dir else DEFAULT_BACKUP_DIR
+    if not src.exists():
+        console.print(f"[bold red]Error:[/bold red] Source directory {src} does not exist.")
+        raise typer.Exit(code=1)
+
+    config_ldif = src / "config.ldif"
+    data_ldif = src / "lps.ufrj.br.ldif"
+    kdb_file = src / "lps.ufrj.br.krb5"
+
+    if not config_ldif.exists() or not data_ldif.exists() or not kdb_file.exists():
+        console.print(f"[bold red]Error:[/bold red] Missing one or more required dump files in {src}.")
+        console.print(f"Required: {config_ldif.name}, {data_ldif.name}, {kdb_file.name}")
+        raise typer.Exit(code=1)
+
+    if not force:
+        confirm = typer.confirm(
+            f"WARNING: Restoring will overwrite existing OpenLDAP and Kerberos databases from {src}. Continue?"
+        )
+        if not confirm:
+            console.print("[yellow]Restoration aborted.[/yellow]")
+            raise typer.Exit(code=0)
+
+    # 1. Restore OpenLDAP
+    console.print("[bold blue]Stopping slapd service...[/bold blue]")
+    subprocess.run(["systemctl", "stop", "slapd"], check=False)
+
+    console.print("[+] Clearing existing OpenLDAP database...")
+    os.system("rm -rf /etc/ldap/slapd.d/* /var/lib/ldap/*")
+
+    console.print("[+] Loading OpenLDAP configuration (cn=config)...")
+    subprocess.run(["slapadd", "-F", "/etc/ldap/slapd.d", "-b", "cn=config", "-l", str(config_ldif)], check=True)
+
+    console.print("[+] Loading OpenLDAP directory data...")
+    subprocess.run(["slapadd", "-F", "/etc/ldap/slapd.d", "-b", "dc=lps,dc=ufrj,dc=br", "-l", str(data_ldif)], check=True)
+
+    subprocess.run(["chown", "-R", "openldap:openldap", "/etc/ldap/slapd.d/"], check=True)
+    subprocess.run(["chown", "-R", "openldap:openldap", "/var/lib/ldap/"], check=True)
+
+    console.print("[+] Starting slapd service...")
+    subprocess.run(["systemctl", "start", "slapd"], check=True)
+    console.print("[bold green]✔[/bold green] OpenLDAP database restored.")
+
+    # 2. Restore Kerberos
+    console.print("[bold blue]Restoring Kerberos KDB...[/bold blue]")
+    subprocess.run(["kdb5_util", "load", "-d", str(kdb_file)], check=True)
+    subprocess.run(["systemctl", "restart", "krb5-kdc"], check=False)
+    subprocess.run(["systemctl", "restart", "krb5-admin-server"], check=False)
+    console.print("[bold green]✔[/bold green] Kerberos KDB restored and services restarted.")
+
+
+if __name__ == "__main__":
+    app()

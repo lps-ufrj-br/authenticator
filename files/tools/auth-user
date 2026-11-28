@@ -1,0 +1,150 @@
+#!/usr/bin/env python3
+"""
+auth-user: Command-line tool to manage cluster users in Kerberos and LDAP
+Built with Typer and Rich. Supports -h and --help.
+"""
+
+import sys
+import os
+import subprocess
+import typer
+from rich.console import Console
+from rich.table import Table
+
+app = typer.Typer(
+    help="auth-user - Manage cluster users in Kerberos and LDAP.",
+    context_settings={"help_option_names": ["-h", "--help"]},
+    add_completion=False,
+)
+console = Console()
+
+
+def check_root():
+    if os.geteuid() != 0:
+        console.print("[bold red]Error:[/bold red] This command must be executed as root (or with sudo).")
+        raise typer.Exit(code=1)
+
+
+@app.command("list")
+def list_users():
+    """List all Kerberos principals and active cluster accounts."""
+    check_root()
+    console.print("[bold blue]Fetching Kerberos principals...[/bold blue]")
+    res = subprocess.run(
+        ["kadmin.local", "-q", "list_principals"],
+        capture_output=True,
+        text=True,
+    )
+    if res.returncode != 0:
+        console.print(f"[bold red]Error executing kadmin.local:[/bold red]\n{res.stderr}")
+        raise typer.Exit(code=1)
+
+    lines = res.stdout.strip().split("\n")
+    principals = []
+    for line in lines:
+        line = line.strip()
+        if not line or "Authenticating as principal" in line or line.startswith("kadmin.local:"):
+            continue
+        principals.append(line)
+
+    table = Table(title="Cluster Kerberos Principals", show_lines=False)
+    table.add_column("Principal", style="cyan bold")
+    table.add_column("Category", style="yellow")
+
+    for p in principals:
+        if p.endswith("/admin"):
+            cat = "Administrator"
+        elif p.startswith("host/"):
+            cat = "Host Service"
+        elif "@" in p and not "/" in p:
+            cat = "User Account"
+        else:
+            cat = "System / Service"
+        table.add_row(p, cat)
+
+    console.print(table)
+
+
+@app.command("create")
+def create_user(
+    username: str = typer.Argument(..., help="Username for the new account"),
+    policy: str = typer.Option("user", "-p", "--policy", help="Kerberos password policy (user, admin, host)"),
+    initial_password: str = typer.Option("changemen0w", "--password", help="Temporary initial password"),
+    need_change: bool = typer.Option(True, "--need-change/--no-need-change", help="Force password change on first login"),
+):
+    """Create a new Kerberos principal for a user."""
+    check_root()
+    username = username.strip().lower()
+
+    console.print(f"[bold blue]Creating user principal '{username}' in Kerberos...[/bold blue]")
+    cmd = ["kadmin.local", "-q"]
+    kadmin_cmd = f"add_principal -policy {policy} -pw {initial_password}"
+    if need_change:
+        kadmin_cmd += " +needchange"
+    kadmin_cmd += f" {username}"
+
+    cmd.append(kadmin_cmd)
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0:
+        console.print(f"[bold green]✔[/bold green] Principal '{username}' created successfully!")
+        console.print(f"Temporary password set to: [bold yellow]{initial_password}[/bold yellow]")
+        if need_change:
+            console.print("[dim]User will be prompted to change password upon first login.[/dim]")
+    else:
+        console.print(f"[bold red]Failed to create principal:[/bold red]\n{res.stderr}")
+        raise typer.Exit(code=1)
+
+
+@app.command("delete")
+def delete_user(
+    username: str = typer.Argument(..., help="Username / principal to remove"),
+    force: bool = typer.Option(False, "-f", "--force", help="Force removal without confirmation"),
+):
+    """Delete a Kerberos principal."""
+    check_root()
+    username = username.strip().lower()
+
+    if not force:
+        confirm = typer.confirm(f"Are you sure you want to permanently delete principal '{username}'?")
+        if not confirm:
+            console.print("[yellow]Aborted.[/yellow]")
+            raise typer.Exit(code=0)
+
+    console.print(f"[bold red]Deleting principal '{username}'...[/bold red]")
+    cmd = ["kadmin.local", "-q", f"delete_principal -force {username}"]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode == 0:
+        console.print(f"[bold green]✔[/bold green] Principal '{username}' deleted.")
+    else:
+        console.print(f"[bold red]Failed to delete principal:[/bold red]\n{res.stderr}")
+        raise typer.Exit(code=1)
+
+
+@app.command("reset-password")
+def reset_password(
+    username: str = typer.Argument(..., help="Username / principal"),
+    new_password: str = typer.Option("changemen0w", "-p", "--password", help="New temporary password"),
+    need_change: bool = typer.Option(True, "--need-change/--no-need-change", help="Force password change on next login"),
+):
+    """Reset the password of an existing principal."""
+    check_root()
+    username = username.strip().lower()
+
+    console.print(f"[bold blue]Resetting password for principal '{username}'...[/bold blue]")
+    kadmin_cmd = f"change_password -pw {new_password}"
+    if need_change:
+        kadmin_cmd += f" {username}; modify_principal +needchange {username}"
+    else:
+        kadmin_cmd += f" {username}"
+
+    res = subprocess.run(["kadmin.local", "-q", kadmin_cmd], capture_output=True, text=True)
+    if res.returncode == 0:
+        console.print(f"[bold green]✔[/bold green] Password for '{username}' reset successfully.")
+        console.print(f"Temporary password: [bold yellow]{new_password}[/bold yellow]")
+    else:
+        console.print(f"[bold red]Failed to reset password:[/bold red]\n{res.stderr}")
+        raise typer.Exit(code=1)
+
+
+if __name__ == "__main__":
+    app()
