@@ -2077,3 +2077,931 @@ entryCSN: 20241126162155.926358Z#000000#000#000000
 modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
 modifyTimestamp: 20241126162155Z
 
+dn: cn=Julya Ferreira,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/jferreira
+uid: julya.ferreira
+cn: Julya Ferreira
+uidNumber: 10098
+gidNumber: 10000
+sn: Ferreira
+givenName: Julya
+structuralObjectClass: inetOrgPerson
+entryUUID: 8fc6ce60-8f06-103f-92bc-231353d9d079
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250306184255Z
+entryCSN: 20250306184255.251761Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250306184255Z
+
+dn: cn=Pedro Henrique,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/phenrique
+uid: pedro.oliveira
+cn: Pedro Henrique
+uidNumber: 10099
+gidNumber: 10000
+sn: Oliveira
+givenName: Pedro
+structuralObjectClass: inetOrgPerson
+entryUUID: 2b9c5bba-8f08-103f-92bd-231353d9d079
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250306185426Z
+entryCSN: 20250306185426.194902Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250306185426Z
+
+dn: cn=Luiza Helena de Andrade Leite,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/luiza.andrade
+uid: luiza.andrade
+cn: Luiza Helena de Andrade Leite
+uidNumber: 10100
+gidNumber: 10000
+sn: de Andrade Leite
+givenName: Luiza Helena
+structuralObjectClass: inetOrgPerson
+entryUUID: cbda8204-92e2-103f-90b5-ad055e933504
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250311163658Z
+entryCSN: 20250311163658.813029Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250311163658Z
+
+dn: cn=Luiz Felipe Pereira Costa,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/luiz.costa
+uid: luiz.costa
+cn: Luiz Felipe Pereira Costa
+uidNumber: 10101
+gidNumber: 10000
+sn: Pereira Costa
+givenName: Luiz Felipe
+structuralObjectClass: inetOrgPerson
+entryUUID: 441c58be-9392-103f-90b6-ad055e933504
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250312133302Z
+entryCSN: 20250312133302.498801Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250312133302Z
+
+dn: cn=Marisilvia Donadelli,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/marisilvia.donadelli
+uid: marisilvia.donadelli
+cn: Marisilvia Donadelli
+uidNumber: 10102
+gidNumber: 10000
+sn: Donadelli
+givenName: Marisilvia
+structuralObjectClass: inetOrgPerson
+entryUUID: d35fab08-93c8-103f-90b7-ad055e933504
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250312200335Z
+entryCSN: 20250312200335.677581Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250312200335Z
+
+dn: cn=Antonio Carlos Siqueira de Lima,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/antonio.lima
+uid: antonio.lima
+cn: Antonio Carlos Siqueira de Lima
+uidNumber: 10103
+gidNumber: 10000
+sn: Siqueira de Lima
+givenName: Antonio Carlos
+structuralObjectClass: inetOrgPerson
+entryUUID: 56f2931e-9463-103f-9322-2ba67a15733e
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250313142938Z
+entryCSN: 20250313142938.918216Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250313142938Z
+
+dn: cn=Rafael Tadeus Cardoso dos Santos,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/rafael.santos
+uid: rafael.santos
+cn: Rafael Tadeus Cardoso dos Santos
+uidNumber: 10104
+gidNumber: 10000
+sn: Cardoso dos Santos
+structuralObjectClass: inetOrgPerson
+entryUUID: 77ab1a0a-9534-103f-9323-2ba67a15733e
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250314152638Z
+givenName: Rafael Tadeu
+entryCSN: 20250314153241.506135Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250314153241Z
+
+dn: cn=Rodrigo Petrus Domingues,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/rodrigo.domingues
+uid: rodrigo.domingues
+cn: Rodrigo Petrus Domingues
+uidNumber: 10105
+gidNumber: 10000
+sn: Petrus Domingues
+givenName: Rodrigo
+structuralObjectClass: inetOrgPerson
+entryUUID: b509a5b0-9868-103f-9324-2ba67a15733e
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250318171808Z
+entryCSN: 20250318171808.910035Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250318171808Z
+
+dn: cn=Brenno Rodrigues Carvalho da Silva,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/brenno.rodrigues
+uid: brenno.rodrigues
+cn: Brenno Rodrigues Carvalho da Silva
+uidNumber: 10106
+gidNumber: 10000
+sn: Carvalho da Silva
+givenName: Brenno Rodrigues
+structuralObjectClass: inetOrgPerson
+entryUUID: 025131e6-99f2-103f-9325-2ba67a15733e
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250320161330Z
+entryCSN: 20250320161330.778225Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250320161330Z
+
+dn:: Y249UGVkcm8gRnJhbmNpc2NvIElnbsOhY2lvIEFjaGNhcixvdT1QZW9wbGUsZGM9bHBzLGR
+ jPXVmcmosZGM9YnI=
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/pedro.achcar
+uid: pedro.achcar
+cn:: UGVkcm8gRnJhbmNpc2NvIElnbsOhY2lvIEFjaGNhcg==
+uidNumber: 10107
+gidNumber: 10000
+sn:: SWduw6FjaW8gQWNoY2Fy
+givenName: Pedro Francisco
+structuralObjectClass: inetOrgPerson
+entryUUID: 274cf452-99fd-103f-9326-2ba67a15733e
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250320173317Z
+entryCSN: 20250320173317.290162Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250320173317Z
+
+dn: cn=Clara Albino Pacheco,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/clara.pacheco
+uid: clara.pacheco
+cn: Clara Albino Pacheco
+uidNumber: 10108
+gidNumber: 10000
+sn: Albino Pacheco
+givenName: Clara
+structuralObjectClass: inetOrgPerson
+entryUUID: 08cc9a80-99ff-103f-9327-2ba67a15733e
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250320174645Z
+entryCSN: 20250320174645.110814Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250320174645Z
+
+dn: cn=Joao Pedro Sampaio da Poca,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/joao.poca
+uid: joao.poca
+cn: Joao Pedro Sampaio da Poca
+uidNumber: 10109
+gidNumber: 10000
+sn: Sampaio da Poca
+givenName: Joao Pedro
+structuralObjectClass: inetOrgPerson
+entryUUID: 09012014-a4f1-103f-9f6f-21c8c8310c11
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250403160415Z
+entryCSN: 20250403160415.291339Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250403160415Z
+
+dn: cn=Andre Leao Araujo de Franca Delgado de Freitas,ou=People,dc=lps,dc=uf
+ rj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/andre.freitas
+uid: andre.freitas
+cn: Andre Leao Araujo de Franca Delgado de Freitas
+uidNumber: 10110
+gidNumber: 10000
+sn: Leao Araujo de Franca Delgado de Freitas
+givenName: Andre
+structuralObjectClass: inetOrgPerson
+entryUUID: 604bce5e-a4f2-103f-9f70-21c8c8310c11
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250403161351Z
+entryCSN: 20250403161351.239296Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250403161351Z
+
+dn: cn=Andre Paim Goncalves,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/andre.paim
+uid: andre.paim
+cn: Andre Paim Goncalves
+uidNumber: 10111
+gidNumber: 10000
+sn: Goncalves
+givenName: Andre Paim
+structuralObjectClass: inetOrgPerson
+entryUUID: d76bc73c-a4f7-103f-9f71-21c8c8310c11
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250403165258Z
+entryCSN: 20250403165258.581345Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250403165258Z
+
+dn: cn=Fernanda Mickosz Villa Verde,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/fernanda.verde
+uid: fernanda.verde
+cn: Fernanda Mickosz Villa Verde
+uidNumber: 10112
+gidNumber: 10000
+sn: Villa Verde
+givenName: Fernanda Mickosz
+structuralObjectClass: inetOrgPerson
+entryUUID: 22ff39d0-a8f0-103f-8ec9-19a85805179d
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250408180754Z
+entryCSN: 20250408180754.054031Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250408180754Z
+
+dn: cn=Felipe Grael,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/felipe.grael
+uid: felipe.grael
+cn: Felipe Grael
+uidNumber: 10113
+gidNumber: 10000
+sn: Grael
+givenName: Felipe
+structuralObjectClass: inetOrgPerson
+entryUUID: 73341b2c-c5e8-103f-96ad-79262bdf8ba9
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250515145556Z
+entryCSN: 20250515145556.365033Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250515145556Z
+
+dn:: Y249Sm/Do28gUGVkcm8gQWxjYW50YXJhIEdvbWVzLG91PVBlb3BsZSxkYz1scHMsZGM9dWZ
+ yaixkYz1icg==
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/joao.gomes
+uid: joao.gomes
+cn:: Sm/Do28gUGVkcm8gQWxjYW50YXJhIEdvbWVz
+uidNumber: 10114
+gidNumber: 10000
+sn: Alcantara Gomes
+givenName:: Sm/Do28gUGVkcm8=
+structuralObjectClass: inetOrgPerson
+entryUUID: 48042b9a-d1b9-103f-980d-6d78b6457226
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250530154831Z
+entryCSN: 20250530154831.515886Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250530154831Z
+
+dn: cn=Larissa Silva,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/larissa.silva
+uid: larissa.silva
+cn: Larissa Silva
+uidNumber: 10115
+gidNumber: 10000
+sn: Silva
+givenName: Larissa
+structuralObjectClass: inetOrgPerson
+entryUUID: 9ea864d0-0e49-1040-9cbf-7fb3a38d225a
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250815173254Z
+entryCSN: 20250815173254.171926Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250815173254Z
+
+dn:: Y249QW5kcmUgTGXDo28sb3U9UGVvcGxlLGRjPWxwcyxkYz11ZnJqLGRjPWJy
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/andre.leao
+uid: andre.leao
+cn:: QW5kcmUgTGXDo28=
+uidNumber: 10116
+gidNumber: 10000
+sn:: TGXDo28=
+givenName: Andre
+structuralObjectClass: inetOrgPerson
+entryUUID: e5221e42-1178-1040-9cc1-7fb3a38d225a
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250819184852Z
+entryCSN: 20250819184852.244807Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250819184852Z
+
+dn: cn=Evandro Rocha,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/evandro.rocha
+uid: evandro.rocha
+cn: Evandro Rocha
+uidNumber: 10117
+gidNumber: 10000
+sn: Rocha
+givenName: Evandro
+structuralObjectClass: inetOrgPerson
+entryUUID: 5c01da18-325b-1040-9c51-e781828ca3d6
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250930151035Z
+entryCSN: 20250930151035.151973Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250930151035Z
+
+dn: cn=Leonardo Brito,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/leonardo.brito
+uid: leonardo.brito
+cn: Leonardo Brito
+uidNumber: 10118
+gidNumber: 10000
+sn: Brito
+givenName: Leonardo
+structuralObjectClass: inetOrgPerson
+entryUUID: 7d6b82da-325b-1040-9c52-e781828ca3d6
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20250930151131Z
+entryCSN: 20250930151131.209254Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20250930151131Z
+
+dn: cn=Emre Aslan,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/emre.aslan
+uid: emre.aslan
+cn: Emre Aslan
+uidNumber: 10119
+gidNumber: 10000
+sn: Aslan
+givenName: Emre
+structuralObjectClass: inetOrgPerson
+entryUUID: 5becd122-396d-1040-9c53-e781828ca3d6
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20251009150704Z
+entryCSN: 20251009150704.094711Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20251009150704Z
+
+dn: cn=Gabriel Guimaraes,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/gabriel.guimaraes
+uid: gabriel.guimaraes
+cn: Gabriel Guimaraes
+uidNumber: 10120
+gidNumber: 10000
+sn: Guimaraes
+givenName: Gabriel
+structuralObjectClass: inetOrgPerson
+entryUUID: c504df1c-4474-1040-9430-0b1640b47931
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20251023155749Z
+entryCSN: 20251023155749.680767Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20251023155749Z
+
+dn:: Y249Sm/Do28gUGF1bG8gRGUgTW91cmEgZGEgU2lsdmEsb3U9UGVvcGxlLGRjPWxwcyxkYz1
+ 1ZnJqLGRjPWJy
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/joao.silva
+uid: joao.silva
+cn:: Sm/Do28gUGF1bG8gRGUgTW91cmEgZGEgU2lsdmE=
+uidNumber: 10121
+gidNumber: 10000
+sn: De Moura da Silva
+givenName:: Sm/Do28gUGF1bG8=
+structuralObjectClass: inetOrgPerson
+entryUUID: d0f24056-550b-1040-9ef5-9fb04802049a
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20251113183922Z
+entryCSN: 20251113183922.302009Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20251113183922Z
+
+dn:: Y249Sm/Do28gUGVkcm8gUGFyYW5hZ3XDoSxvdT1QZW9wbGUsZGM9bHBzLGRjPXVmcmosZGM
+ 9YnI=
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/joao.paranagua
+uid: joao.paranagua
+cn:: Sm/Do28gUGVkcm8gUGFyYW5hZ3XDoQ==
+uidNumber: 10122
+gidNumber: 10000
+sn:: UGFyYW5hZ3XDoQ==
+givenName:: Sm/Do28gUGVkcm8=
+structuralObjectClass: inetOrgPerson
+entryUUID: ed9dbca6-599f-1040-99b3-3d7f659eda53
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20251119142940Z
+entryCSN: 20251119142940.569159Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20251119142940Z
+
+dn: cn=Davi Lino,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/davi.lino
+uid: davi.lino
+cn: Davi Lino
+uidNumber: 10123
+gidNumber: 10000
+sn: Lino
+givenName: Davi
+structuralObjectClass: inetOrgPerson
+entryUUID: 868895ee-59a0-1040-99b4-3d7f659eda53
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20251119143357Z
+entryCSN: 20251119143357.121960Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20251119143357Z
+
+dn: cn=Lucas Marques,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/lucas.marques
+uid: lucas.marques
+cn: Lucas Marques
+uidNumber: 10124
+gidNumber: 10000
+sn: Marques
+givenName: Lucas
+structuralObjectClass: inetOrgPerson
+entryUUID: 5949224a-b690-1040-9a7c-2d5481f982b8
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260317210227Z
+entryCSN: 20260317210227.399281Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260317210227Z
+
+dn: cn=Pedro Henrique Campos,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/pedro.campos
+uid: pedro.campos
+cn: Pedro Henrique Campos
+uidNumber: 10125
+gidNumber: 10000
+sn: Campos
+givenName: Pedro Henrique
+structuralObjectClass: inetOrgPerson
+entryUUID: bb371e92-b8a9-1040-9a7d-2d5481f982b8
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260320130911Z
+entryCSN: 20260320130911.441747Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260320130911Z
+
+dn: cn=Miguel Saavedra Lozano,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/miguel.lozano
+uid: miguel.lozano
+cn: Miguel Saavedra Lozano
+uidNumber: 10126
+gidNumber: 10000
+sn: Saavedra Lozano
+givenName: Miguel
+structuralObjectClass: inetOrgPerson
+entryUUID: f292a3e2-b8cd-1040-9a7e-2d5481f982b8
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260320172826Z
+entryCSN: 20260320172826.198490Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260320172826Z
+
+dn: cn=Pedro Ivo,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/pedro.ivo
+uid: pedro.ivo
+cn: Pedro Ivo
+uidNumber: 10127
+gidNumber: 10000
+sn: Ivo
+givenName: PedroIvo
+structuralObjectClass: inetOrgPerson
+entryUUID: d2b23a18-bbcc-1040-9a7f-2d5481f982b8
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260324125756Z
+entryCSN: 20260324125756.710009Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260324125756Z
+
+dn: cn=Alice Cipriano,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/alice.cipriano
+uid: alice.cipriano
+cn: Alice Cipriano
+uidNumber: 10128
+gidNumber: 10000
+sn: Cipriano
+givenName: Alice
+structuralObjectClass: inetOrgPerson
+entryUUID: db82ec40-bbff-1040-9a80-2d5481f982b8
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260324190315Z
+entryCSN: 20260324190315.832701Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260324190315Z
+
+dn: cn=ian costermani,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/ian.costermani
+uid: ian.costermani
+cn: ian costermani
+uidNumber: 10130
+gidNumber: 10000
+sn: costermani
+givenName: ian
+structuralObjectClass: inetOrgPerson
+entryUUID: 913fc0de-ceb7-1040-82a3-b12be269b8ac
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260417144339Z
+entryCSN: 20260417144339.569344Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260417144339Z
+
+dn: cn=Julia Milanez,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/julia.milanez
+uid: julia.milanez
+cn: Julia Milanez
+uidNumber: 10131
+gidNumber: 10000
+sn: Milanez
+givenName: Julia
+structuralObjectClass: inetOrgPerson
+entryUUID: f22c9688-cefd-1040-82a4-b12be269b8ac
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260417230726Z
+entryCSN: 20260417230726.953809Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260417230726Z
+
+dn: cn=Gustavo Campos,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/gustavo.santos
+uidNumber: 10132
+gidNumber: 10000
+givenName: Gustavo
+structuralObjectClass: inetOrgPerson
+entryUUID: 6d60d324-e4ec-1040-9790-0ff2fe4186d2
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260515205728Z
+cn: Gustavo Campos
+uid: gustavo.campos
+sn: Campos
+entryCSN: 20260515205929.671888Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260515205929Z
+
+dn: cn=gdi,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/gdi
+uid: gdi
+cn: gdi
+uidNumber: 10133
+gidNumber: 10000
+sn: gdi
+structuralObjectClass: inetOrgPerson
+entryUUID: 717a6934-e88e-1040-9791-0ff2fe4186d2
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260520115447Z
+entryCSN: 20260520115447.132975Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260520115447Z
+
+dn: cn=Michel Ferreira,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/michel.ferreira
+uid: michel.ferreira
+cn: Michel Ferreira
+uidNumber: 10134
+gidNumber: 10000
+sn: Ferreira
+givenName: Michel
+structuralObjectClass: inetOrgPerson
+entryUUID: 8ab04a36-2150-1041-81db-e569277400ec
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260731172516Z
+entryCSN: 20260731172516.910190Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260731172516Z
+
+dn: cn=Pedro Fabiano,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/pedro.fabiano
+uid: pedro.fabiano
+cn: Pedro Fabiano
+uidNumber: 10135
+gidNumber: 10000
+sn: Fabiano
+givenName: Pedro
+structuralObjectClass: inetOrgPerson
+entryUUID: d5794630-31b3-1041-9746-97dcc0c0fb9c
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260821135621Z
+entryCSN: 20260821135621.159434Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260821135621Z
+
+dn: cn=Diogo Caffonso,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/diogo.caffonso
+uid: diogo.caffonso
+cn: Diogo Caffonso
+uidNumber: 10136
+gidNumber: 10000
+sn: Caffonso
+givenName: Diogo
+structuralObjectClass: inetOrgPerson
+entryUUID: 11550fd2-31d6-1041-86ef-873b473d00fc
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20260821180124Z
+entryCSN: 20260821180124.474201Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20260821180124Z
+
+dn: cn=Allyson Silva,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/allyson.silva
+uid: allyson.silva
+cn: Allyson Silva
+uidNumber: 10137
+gidNumber: 10000
+sn: Silva
+givenName: Allyson
+structuralObjectClass: inetOrgPerson
+entryUUID: 91d1a0a6-51d6-1041-8fa4-4d15ac01edbc
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20261001112537Z
+entryCSN: 20261001112537.247815Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20261001112537Z
+
+dn:: Y249TWlndWVsIE1hZ2FsaMOjZXMsb3U9UGVvcGxlLGRjPWxwcyxkYz11ZnJqLGRjPWJy
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/miguel.magalhaes
+uid: miguel.magalhaes
+cn:: TWlndWVsIE1hZ2FsaMOjZXM=
+uidNumber: 10138
+gidNumber: 10000
+sn: Magalhaes
+givenName: Miguel
+structuralObjectClass: inetOrgPerson
+entryUUID: 4a4b6604-5528-1041-8fa5-4d15ac01edbc
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20261005164809Z
+entryCSN: 20261005164809.470071Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20261005164809Z
+
+dn: cn=Felipe Munaro,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/felipe.munaro
+uid: felipe.munaro
+cn: Felipe Munaro
+uidNumber: 10139
+gidNumber: 10000
+sn: Munaro
+givenName: Felipe
+structuralObjectClass: inetOrgPerson
+entryUUID: 227e14aa-5d20-1041-8fa6-4d15ac01edbc
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20261015200956Z
+entryCSN: 20261015200956.021742Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20261015200956Z
+
+dn:: Y249Sm/Do28gQmFwdGlzdGEsb3U9UGVvcGxlLGRjPWxwcyxkYz11ZnJqLGRjPWJy
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/joao.baptista
+uid: joao.baptista
+cn:: Sm/Do28gQmFwdGlzdGE=
+uidNumber: 10140
+gidNumber: 10000
+sn: Baptista
+givenName:: Sm/Do28=
+structuralObjectClass: inetOrgPerson
+entryUUID: ded75704-6268-1041-8fa7-4d15ac01edbc
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20261022133311Z
+entryCSN: 20261022133311.596791Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20261022133311Z
+
+dn: cn=Camila Castro,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/camila.castro
+uid: camila.castro
+cn: Camila Castro
+uidNumber: 10141
+gidNumber: 10000
+sn: Castro
+givenName: Camila
+structuralObjectClass: inetOrgPerson
+entryUUID: 73ac56de-664e-1041-8fa8-4d15ac01edbc
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20261027123409Z
+entryCSN: 20261027123409.534912Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20261027123409Z
+
+dn: cn=Rodrigo Moreira,ou=People,dc=lps,dc=ufrj,dc=br
+objectClass: posixAccount
+objectClass: inetOrgPerson
+objectClass: organizationalPerson
+objectClass: person
+loginShell: /bin/bash
+homeDirectory: /home/rodrigo.moreira
+uid: rodrigo.moreira
+cn: Rodrigo Moreira
+uidNumber: 10142
+gidNumber: 10000
+sn: Moreira
+givenName: Rodrigo
+structuralObjectClass: inetOrgPerson
+entryUUID: 272c646e-716d-1041-9bc2-1d6e10420cfc
+creatorsName: cn=admin,dc=lps,dc=ufrj,dc=br
+createTimestamp: 20261110161138Z
+entryCSN: 20261110161138.378716Z#000000#000#000000
+modifiersName: cn=admin,dc=lps,dc=ufrj,dc=br
+modifyTimestamp: 20261110161138Z
+
