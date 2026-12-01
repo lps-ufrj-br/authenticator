@@ -15,10 +15,10 @@ if [[ -f "$ENV_FILE" ]]; then
     source "$ENV_FILE"
 fi
 
-AUTH_SERVER_IP="${AUTH_SERVER_IP:-146.164.147.3}"
+AUTH_SERVER_IP="${1:-${AUTH_SERVER_IP:-146.164.147.3}}"
+AUTH_HOSTNAME="${2:-${AUTH_HOSTNAME:-auth-server}}"
 AUTH_NETMASK="${AUTH_NETMASK:-255.255.255.0}"
 AUTH_GATEWAY="${AUTH_GATEWAY:-146.164.147.1}"
-AUTH_HOSTNAME="${AUTH_HOSTNAME:-auth-server}"
 DOMAIN_NAME="${DOMAIN_NAME:-lps.ufrj.br}"
 DNS_SERVER_IP="${DNS_SERVER_IP:-146.164.147.2}"
 
@@ -64,6 +64,15 @@ iface ${INTERFACE} inet static
     gateway ${AUTH_GATEWAY}
     dns-nameservers ${DNS_SERVER_IP} 1.1.1.1 8.8.8.8
     dns-search ${DOMAIN_NAME}
+EOF
+
+# Write /etc/resolv.conf directly to guarantee DNS resolution without resolvconf package
+echo "[+] Writing direct /etc/resolv.conf..."
+cat <<EOF > /etc/resolv.conf
+search ${DOMAIN_NAME}
+nameserver ${DNS_SERVER_IP}
+nameserver 1.1.1.1
+nameserver 8.8.8.8
 EOF
 
 # Kernel parameters
