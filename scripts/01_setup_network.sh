@@ -67,14 +67,26 @@ iface ${INTERFACE} inet static
     dns-search ${DOMAIN_NAME}
 EOF
 
-# Write /etc/resolv.conf directly to guarantee DNS resolution without resolvconf package
-echo "[+] Writing direct /etc/resolv.conf..."
+# Write /etc/resolv.conf as a persistent static file (break any tmpfs symlink & stop DHCP/resolved overwrites)
+echo "[+] Writing persistent /etc/resolv.conf..."
+if [[ ! -f /.dockerenv ]]; then
+    systemctl stop systemd-resolved 2>/dev/null || true
+    systemctl disable systemd-resolved 2>/dev/null || true
+    dhclient -r "${INTERFACE}" 2>/dev/null || true
+    killall dhclient dhcpcd 2>/dev/null || true
+    systemctl stop systemd-networkd NetworkManager 2>/dev/null || true
+    systemctl disable systemd-networkd NetworkManager 2>/dev/null || true
+fi
+if [[ -L /etc/resolv.conf ]]; then
+    rm -f /etc/resolv.conf
+fi
 cat <<EOF > /etc/resolv.conf
 search ${DOMAIN_NAME}
 nameserver ${DNS_SERVER_IP}
 nameserver 1.1.1.1
 nameserver 8.8.8.8
 EOF
+chmod 0644 /etc/resolv.conf
 
 # Kernel parameters
 echo "[+] Tuning kernel panic parameters in /etc/sysctl.d/99-auth-server.conf..."
