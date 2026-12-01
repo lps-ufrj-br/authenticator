@@ -70,12 +70,10 @@ EOF
 # Write /etc/resolv.conf as a persistent static file (break any tmpfs symlink & stop DHCP/resolved overwrites)
 echo "[+] Writing persistent /etc/resolv.conf..."
 if [[ ! -f /.dockerenv ]]; then
-    systemctl stop systemd-resolved 2>/dev/null || true
-    systemctl disable systemd-resolved 2>/dev/null || true
+    systemctl stop systemd-resolved systemd-networkd NetworkManager dhcpcd 2>/dev/null || true
+    systemctl disable systemd-resolved systemd-networkd NetworkManager dhcpcd 2>/dev/null || true
     dhclient -r "${INTERFACE}" 2>/dev/null || true
     killall dhclient dhcpcd 2>/dev/null || true
-    systemctl stop systemd-networkd NetworkManager 2>/dev/null || true
-    systemctl disable systemd-networkd NetworkManager 2>/dev/null || true
 fi
 if [[ -L /etc/resolv.conf ]]; then
     rm -f /etc/resolv.conf
