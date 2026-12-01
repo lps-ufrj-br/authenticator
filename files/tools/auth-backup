@@ -60,8 +60,11 @@ def dump_databases(
     if res2.returncode != 0:
         console.print(f"[bold red]Failed to export dc=lps,dc=ufrj,dc=br:[/bold red] {res2.stderr}")
 
-    # 2. Kerberos KDB Dump
+    # 2. Kerberos KDB Dump (+ stash file if present)
     kdb_file = out_dir / "lps.ufrj.br.krb5"
+    stash_src = Path("/etc/krb5kdc/stash")
+    stash_dst = out_dir / "stash"
+
     console.print("[+] Exporting Kerberos database with kdb5_util dump...")
     res3 = subprocess.run(["kdb5_util", "dump", "-verbose", str(kdb_file)], capture_output=True, text=True)
     if res3.returncode != 0:
@@ -72,14 +75,21 @@ def dump_databases(
     if dump_ok.exists():
         dump_ok.unlink()
 
+    if stash_src.exists():
+        shutil.copy2(stash_src, stash_dst)
+        os.chmod(stash_dst, 0o600)
+
     console.print("[bold green]✔[/bold green] Local database dump completed successfully!")
 
     # 3. Copy to NFS if enabled and available
     if backup_to_nfs and DEFAULT_BACKUP_DIR.exists():
         console.print(f"[+] Syncing backups to {DEFAULT_BACKUP_DIR}...")
-        for f in [config_ldif, data_ldif, kdb_file]:
+        for f in [config_ldif, data_ldif, kdb_file, stash_dst]:
             if f.exists():
-                shutil.copy2(f, DEFAULT_BACKUP_DIR / f.name)
+                dest = DEFAULT_BACKUP_DIR / f.name
+                shutil.copy2(f, dest)
+                if f.name in ("lps.ufrj.br.krb5", "stash"):
+                    os.chmod(dest, 0o600)
         console.print(f"[bold green]✔[/bold green] Synced files to {DEFAULT_BACKUP_DIR}")
     elif backup_to_nfs:
         console.print(f"[yellow]Notice:[/yellow] Shared NFS directory {DEFAULT_BACKUP_DIR} is not mounted.")
@@ -137,10 +147,39 @@ def restore_databases(
     console.print("[bold green]✔[/bold green] OpenLDAP database restored.")
 
     # 2. Restore Kerberos
+    console.print("[bold blue]Stopping Kerberos services...[/bold blue]")
+    subprocess.run(["systemctl", "stop", "krb5-kdc", "krb5-admin-server"], check=False)
+
     console.print("[bold blue]Restoring Kerberos KDB...[/bold blue]")
-    subprocess.run(["kdb5_util", "load", "-d", str(kdb_file)], check=True)
-    subprocess.run(["systemctl", "restart", "krb5-kdc"], check=False)
-    subprocess.run(["systemctl", "restart", "krb5-admin-server"], check=False)
+    subprocess.run(["kdb5_util", "load", "-verbose", str(kdb_file)], check=True)
+
+    stash_backup = src / "stash"
+    if stash_backup.exists():
+        console.print("[+] Restoring Kerberos master key stash file (/etc/krb5kdc/stash)...")
+        Path("/etc/krb5kdc").mkdir(parents=True, exist_ok=True)
+        shutil.copy2(stash_backup, "/etc/krb5kdc/stash")
+        os.chmod("/etc/krb5kdc/stash", 0o600)
+    else:
+        console.print(
+            "[yellow]Notice:[/yellow] No 'stash' file found in backup directory. "
+            "If krb5-kdc fails to start due to master key mismatch, run: [bold]sudo kdb5_util stash[/bold]"
+        )
+
+    console.print("[+] Starting Kerberos services...")
+    res_kdc = subprocess.run(["systemctl", "start", "krb5-kdc"], capture_output=True, text=True)
+    res_adm = subprocess.run(["systemctl", "start", "krb5-admin-server"], capture_output=True, text=True)
+    if res_kdc.returncode != 0 or res_adm.returncode != 0:
+        console.print("[bold red]Error starting Kerberos services after restore![/bold red]")
+        if res_kdc.stderr:
+            console.print(res_kdc.stderr)
+        if res_adm.stderr:
+            console.print(res_adm.stderr)
+        console.print(
+            "[yellow]Hint:[/yellow] Check 'journalctl -u krb5-kdc -n 20'. "
+            "If the master key does not match /etc/krb5kdc/stash, run 'sudo kdb5_util stash' with the original KDC master password and restart krb5-kdc."
+        )
+        raise typer.Exit(code=1)
+
     console.print("[bold green]✔[/bold green] Kerberos KDB restored and services restarted.")
 
 
