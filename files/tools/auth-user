@@ -7,6 +7,8 @@ or simple bind via LDAP_ADMIN_DN / LDAP_ADMIN_PASSWORD.
 """
 
 import base64
+import csv
+import io
 import json
 import os
 import re
@@ -484,16 +486,74 @@ def next_free_uid_number(ldap_users: Dict[str, AuthUserRecord]) -> int:
     return max(existing) + 1 if existing else DEFAULT_MIN_UID
 
 
+def render_users_csv(records: List[AuthUserRecord]) -> str:
+    buf = io.StringIO()
+    writer = csv.writer(buf)
+    writer.writerow([
+        "uid",
+        "full_name",
+        "given_name",
+        "sn",
+        "uid_number",
+        "gid_number",
+        "primary_group",
+        "groups",
+        "mail",
+        "home_directory",
+        "login_shell",
+        "in_ldap",
+        "in_kerberos",
+        "kerberos_status",
+        "kerberos_principal",
+    ])
+    for r in records:
+        if not r.in_kerberos:
+            krb_status = "MISSING"
+        elif r.kerberos_locked:
+            krb_status = "LOCKED"
+        else:
+            krb_status = "ACTIVE"
+        writer.writerow([
+            r.uid,
+            r.cn,
+            r.given_name,
+            r.sn,
+            "" if r.uid_number is None else r.uid_number,
+            "" if r.gid_number is None else r.gid_number,
+            r.primary_group or "",
+            ";".join(r.groups),
+            r.mail or "",
+            r.home_directory or "",
+            r.login_shell or "",
+            r.in_ldap,
+            r.in_kerberos,
+            krb_status,
+            r.kerberos_principal or "",
+        ])
+    return buf.getvalue()
+
+
 @app.command("list")
 def list_users(
     only_inconsistent: bool = typer.Option(False, "--only-inconsistent", help="Show only users missing in LDAP or Kerberos"),
     skip_lock_check: bool = typer.Option(False, "--fast", help="Skip per-user Kerberos lock check for faster listing"),
     as_json: bool = typer.Option(False, "--json", help="Output unified user inventory as JSON"),
-    output: Optional[Path] = typer.Option(None, "-o", "--output", help="Save JSON output to file"),
+    as_csv: bool = typer.Option(False, "--csv", help="Output unified user inventory as CSV"),
+    output: Optional[Path] = typer.Option(None, "-o", "--output", help="Save output to file (CSV if --csv or .csv extension, else JSON)"),
     ldap_uri: str = typer.Option(DEFAULT_LDAP_URI, "--ldap-uri", help="OpenLDAP URI (default: ldapi:///)"),
 ) -> None:
     """List all cluster users across OpenLDAP and Kerberos."""
     check_root()
+    if as_json and as_csv:
+        err_console.print("[bold red]Error:[/bold red] Cannot combine --json and --csv.")
+        raise typer.Exit(code=1)
+
+    if output is not None and not as_json and not as_csv:
+        if output.suffix.lower() == ".csv":
+            as_csv = True
+        else:
+            as_json = True
+
     try:
         records = collect_unified_users(ldap_uri=ldap_uri, check_locked=not skip_lock_check)
     except Exception as exc:
@@ -504,7 +564,17 @@ def list_users(
     if only_inconsistent:
         records = [r for r in records if not (r.in_ldap and r.in_kerberos)]
 
-    if as_json or output is not None:
+    if as_csv:
+        rendered_csv = render_users_csv(records)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered_csv, encoding="utf-8")
+            console.print(f"[bold green]✔[/bold green] Saved {len(records)} user(s) as CSV to [cyan]{output}[/cyan]")
+        else:
+            print(rendered_csv, end="")
+        return
+
+    if as_json:
         dump = AuthUserListDump(
             ldap_base_dn=DEFAULT_LDAP_BASE_DN,
             kerberos_realm=DEFAULT_KERBEROS_REALM,
