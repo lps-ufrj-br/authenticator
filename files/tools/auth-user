@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 auth-user: Unified CLI to manage LPS cluster users across OpenLDAP and MIT Kerberos.
-Built with Typer, Rich, Pydantic, and full typing.
+Built with Python standard library (dataclasses, typing, json, subprocess) + Typer & Rich.
 Supports local root passwordless OpenLDAP access via ldapi:/// (SASL EXTERNAL)
 or simple bind via LDAP_ADMIN_DN / LDAP_ADMIN_PASSWORD.
 """
@@ -14,12 +14,12 @@ import secrets
 import shutil
 import subprocess
 import sys
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 import typer
-from pydantic import BaseModel, Field
 from rich.console import Console
 from rich.table import Table
 
@@ -76,13 +76,15 @@ SYSTEM_PRINCIPALS = {
 }
 
 
-class LdapGroupRecord(BaseModel):
+@dataclass
+class LdapGroupRecord:
     cn: str
     gid_number: Optional[int] = None
-    members: List[str] = Field(default_factory=list)
+    members: List[str] = field(default_factory=list)
 
 
-class AuthUserRecord(BaseModel):
+@dataclass
+class AuthUserRecord:
     uid: str
     dn: Optional[str] = None
     cn: str = ""
@@ -92,7 +94,7 @@ class AuthUserRecord(BaseModel):
     uid_number: Optional[int] = None
     gid_number: Optional[int] = None
     primary_group: Optional[str] = None
-    groups: List[str] = Field(default_factory=list)
+    groups: List[str] = field(default_factory=list)
     home_directory: Optional[str] = None
     login_shell: Optional[str] = None
     in_ldap: bool = False
@@ -101,20 +103,22 @@ class AuthUserRecord(BaseModel):
     kerberos_locked: bool = False
 
 
-class AuthUserListDump(BaseModel):
-    generated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+@dataclass
+class AuthUserListDump:
     ldap_base_dn: str
     kerberos_realm: str
     total: int
     inconsistent_count: int
-    users: List[AuthUserRecord] = Field(default_factory=list)
+    users: List[AuthUserRecord] = field(default_factory=list)
+    generated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
-class AuthCreateResult(BaseModel):
+@dataclass
+class AuthCreateResult:
     uid: str
     dn: str
     cn: str
-    mail: Optional[str] = None
+    mail: Optional[str]
     uid_number: int
     gid_number: int
     primary_group: str
@@ -125,31 +129,31 @@ class AuthCreateResult(BaseModel):
     need_change: bool
     ldap_created: bool
     kerberos_created: bool
-    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
-class AuthActionResult(BaseModel):
+@dataclass
+class AuthActionResult:
     uid: str
     action: str
     success: bool = True
-    details: Dict[str, Any] = Field(default_factory=dict)
-    timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    details: Dict[str, Any] = field(default_factory=dict)
+    timestamp: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
-class GroupListDump(BaseModel):
-    generated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+@dataclass
+class GroupListDump:
     group_base_dn: str
     total: int
-    groups: List[LdapGroupRecord] = Field(default_factory=list)
+    groups: List[LdapGroupRecord] = field(default_factory=list)
+    generated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
 
 
-def model_to_dict(model: BaseModel) -> Dict[str, Any]:
-    if hasattr(model, "model_dump"):
-        return model.model_dump(mode="json")
-    return json.loads(model.json())
+def model_to_dict(model: Any) -> Dict[str, Any]:
+    return asdict(model)
 
 
-def model_to_json(model: BaseModel, indent: int = 2) -> str:
+def model_to_json(model: Any, indent: int = 2) -> str:
     return json.dumps(model_to_dict(model), indent=indent)
 
 

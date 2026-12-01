@@ -34,13 +34,10 @@ if [[ ! -d "${TOOLS_SRC_DIR}" ]]; then
     exit 1
 fi
 
-# Ensure Python CLI dependencies (typer, rich, pydantic)
-if ! python3 -c "import typer, rich, pydantic" >/dev/null 2>&1; then
-    echo "[+] Installing Python CLI dependencies (typer, rich, pydantic)..."
-    if ! command -v pip3 >/dev/null 2>&1; then
-        apt-get update -y && DEBIAN_FRONTEND=noninteractive apt-get install -y python3-pip
-    fi
-    pip3 install --quiet --break-system-packages typer rich pydantic 2>/dev/null || pip3 install --quiet typer rich pydantic
+# Ensure Debian-packaged Python CLI dependencies (python3-typer, python3-rich)
+if ! python3 -c "import typer, rich" >/dev/null 2>&1; then
+    echo "[+] Installing python3-typer and python3-rich via apt..."
+    apt-get update -y && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends python3-typer python3-rich
 fi
 
 # Persist resolved auth environment defaults for tools run from any directory
