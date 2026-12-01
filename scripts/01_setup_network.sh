@@ -21,6 +21,7 @@ AUTH_NETMASK="${AUTH_NETMASK:-255.255.255.0}"
 AUTH_GATEWAY="${AUTH_GATEWAY:-146.164.147.1}"
 DOMAIN_NAME="${DOMAIN_NAME:-lps.ufrj.br}"
 DNS_SERVER_IP="${DNS_SERVER_IP:-146.164.147.2}"
+ADMIN_USER="${ADMIN_USER:-cluster}"
 
 echo "=========================================================="
 echo " [01] Configuring Network and Kernel Settings for Auth Node"
@@ -85,4 +86,13 @@ EOF
 
 sysctl --system >/dev/null 2>&1 || true
 
-echo "[✔] Network and kernel settings applied successfully."
+# Passwordless sudo for admin user (allows 'sudo su' without password)
+if id "${ADMIN_USER}" &>/dev/null; then
+    echo "[+] Configuring passwordless sudo for user '${ADMIN_USER}'..."
+    usermod -aG sudo "${ADMIN_USER}" 2>/dev/null || true
+    mkdir -p /etc/sudoers.d
+    echo "${ADMIN_USER} ALL=(ALL:ALL) NOPASSWD: ALL" > "/etc/sudoers.d/${ADMIN_USER}"
+    chmod 0440 "/etc/sudoers.d/${ADMIN_USER}"
+fi
+
+echo "[✔] Network, kernel settings, and passwordless sudo applied successfully."

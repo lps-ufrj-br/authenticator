@@ -33,6 +33,8 @@ DEFAULT_ADMIN_DN  ?= $(shell awk -F'=' '/^LDAP_ADMIN_DN=/ {gsub(/["$${}]/, ""); 
 DEFAULT_ADMIN_PW  ?= $(shell awk -F'=' '/^LDAP_ADMIN_PASSWORD=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "changeme")
 DEFAULT_BACKUP    ?= $(shell awk -F'=' '/^BACKUP_DIR=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "/mnt/market_place/data")
 DEFAULT_LOCAL_DIR ?= $(shell awk -F'=' '/^LOCAL_DATA_DIR=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "files/data")
+DEFAULT_NFS_MP    ?= $(shell awk -F'=' '/^NFS_MARKETPLACE=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "10.1.1.202:/volume1/market_place")
+DEFAULT_ADMIN     ?= $(shell awk -F'=' '/^ADMIN_USER=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "cluster")
 
 .PHONY: help check-root install network base ldap kerberos security configure-env test status dump restore reboot clean
 
@@ -97,8 +99,10 @@ configure-env:
 		echo "KERBEROS_REALM=\"\$${KERBEROS_REALM:-$$k_realm}\""; \
 		echo "KERBEROS_KDC=\"\$${KERBEROS_KDC:-$$a_host.$$a_dom}\""; \
 		echo "KERBEROS_ADMIN_SERVER=\"\$${KERBEROS_ADMIN_SERVER:-$$a_host.$$a_dom}\""; \
+		echo "NFS_MARKETPLACE=\"\$${NFS_MARKETPLACE:-$(DEFAULT_NFS_MP)}\""; \
 		echo "BACKUP_DIR=\"\$${BACKUP_DIR:-$(DEFAULT_BACKUP)}\""; \
 		echo "LOCAL_DATA_DIR=\"\$${LOCAL_DATA_DIR:-$(DEFAULT_LOCAL_DIR)}\""; \
+		echo "ADMIN_USER=\"\$${ADMIN_USER:-$(DEFAULT_ADMIN)}\""; \
 	} > $(ENV_FILE); \
 	echo "✅ Saved configuration to $(ENV_FILE)"
 
