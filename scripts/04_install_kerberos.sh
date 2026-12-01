@@ -62,6 +62,18 @@ mkdir -p /var/log/kerberos
 touch /var/log/kerberos/{krb5kdc,kadmin,krb5lib}.log
 chmod -R 750 /var/log/kerberos
 
+# Allow krb5-kdc and krb5-admin-server to write logs under Debian 13 systemd ProtectSystem=strict
+for svc in krb5-kdc krb5-admin-server; do
+    mkdir -p "/etc/systemd/system/${svc}.service.d"
+    cat << 'EOF' > "/etc/systemd/system/${svc}.service.d/override.conf"
+[Service]
+ReadWritePaths=/var/log/kerberos
+EOF
+done
+if [[ ! -f /.dockerenv ]]; then
+    systemctl daemon-reload 2>/dev/null || true
+fi
+
 # Initialize realm if not already created
 if [[ ! -f /etc/krb5kdc/principal ]]; then
     echo "[+] Initializing new Kerberos realm ${KERBEROS_REALM}..."

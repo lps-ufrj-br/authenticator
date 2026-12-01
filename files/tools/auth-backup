@@ -100,6 +100,9 @@ def restore_databases(
     source_dir: Optional[str] = typer.Option(
         None, "-s", "--source-dir", help="Directory containing config.ldif, lps.ufrj.br.ldif, and lps.ufrj.br.krb5"
     ),
+    master_password: Optional[str] = typer.Option(
+        None, "-P", "--master-password", help="Original Kerberos KDC master password (used to rebuild /etc/krb5kdc/stash if stash file is absent)"
+    ),
     force: bool = typer.Option(False, "-f", "--force", help="Proceed without interactive confirmation"),
 ):
     """Restore OpenLDAP and Kerberos databases from dump files."""
@@ -154,16 +157,31 @@ def restore_databases(
     subprocess.run(["kdb5_util", "load", "-verbose", str(kdb_file)], check=True)
 
     stash_backup = src / "stash"
+    stash_target = Path("/etc/krb5kdc/stash")
+    Path("/etc/krb5kdc").mkdir(parents=True, exist_ok=True)
     if stash_backup.exists():
         console.print("[+] Restoring Kerberos master key stash file (/etc/krb5kdc/stash)...")
-        Path("/etc/krb5kdc").mkdir(parents=True, exist_ok=True)
-        shutil.copy2(stash_backup, "/etc/krb5kdc/stash")
-        os.chmod("/etc/krb5kdc/stash", 0o600)
+        shutil.copy2(stash_backup, stash_target)
+        os.chmod(stash_target, 0o600)
     else:
-        console.print(
-            "[yellow]Notice:[/yellow] No 'stash' file found in backup directory. "
-            "If krb5-kdc fails to start due to master key mismatch, run: [bold]sudo kdb5_util stash[/bold]"
-        )
+        pw = master_password
+        if not pw and sys.stdin.isatty():
+            console.print(
+                "[yellow]Notice:[/yellow] No 'stash' file found in backup directory. "
+                "Enter the original Kerberos KDC master password to regenerate /etc/krb5kdc/stash (or leave blank to keep existing)."
+            )
+            pw = typer.prompt("Kerberos KDC master password", default="", hide_input=True, show_default=False)
+        if pw:
+            console.print("[+] Regenerating /etc/krb5kdc/stash from provided master password...")
+            if stash_target.exists():
+                stash_target.unlink()
+            subprocess.run(["kdb5_util", "-P", pw, "stash", "-f", str(stash_target)], check=True)
+            os.chmod(stash_target, 0o600)
+        else:
+            console.print(
+                "[yellow]Notice:[/yellow] Keeping existing /etc/krb5kdc/stash. "
+                "If krb5-kdc fails to start due to master key mismatch, run: [bold]sudo kdb5_util stash -f /etc/krb5kdc/stash[/bold]"
+            )
 
     console.print("[+] Starting Kerberos services...")
     res_kdc = subprocess.run(["systemctl", "start", "krb5-kdc"], capture_output=True, text=True)
