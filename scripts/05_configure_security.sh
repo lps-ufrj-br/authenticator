@@ -18,11 +18,10 @@ if [[ $EUID -ne 0 ]]; then
     exit 1
 fi
 
-# 1. Install CLI tools to /usr/local/sbin
-echo "[+] Installing management CLI tools..."
-cp -f "${BASE_DIR}/files/tools/auth-user" /usr/local/sbin/auth-user
-cp -f "${BASE_DIR}/files/tools/auth-backup" /usr/local/sbin/auth-backup
-chmod 755 /usr/local/sbin/auth-user /usr/local/sbin/auth-backup
+# 1. Install CLI tools via 06_setup_tools.sh
+if [[ -f "${SCRIPT_DIR}/06_setup_tools.sh" ]]; then
+    bash "${SCRIPT_DIR}/06_setup_tools.sh"
+fi
 
 # 2. Configure welcome MOTD banner
 echo "[+] Configuring MOTD welcome banner in /etc/update-motd.d/00-main-message..."

@@ -36,14 +36,15 @@ DEFAULT_LOCAL_DIR ?= $(shell awk -F'=' '/^LOCAL_DATA_DIR=/ {gsub(/["$${}]/, "");
 DEFAULT_NFS_MP    ?= $(shell awk -F'=' '/^NFS_MARKETPLACE=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "10.1.1.202:/volume1/market_place")
 DEFAULT_ADMIN     ?= $(shell awk -F'=' '/^ADMIN_USER=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "cluster")
 
-.PHONY: help check-root install network base ldap kerberos security resolv configure-env test status dump restore reboot clean
+.PHONY: help check-root install network base ldap kerberos security setup-tools resolv configure-env test status dump restore reboot clean
 
 help:
 	@echo "=============================================================================="
 	@echo "🔐 LPS Authentication Server (OpenLDAP + Kerberos KDC) - Debian 13"
 	@echo "=============================================================================="
 	@echo "🚀 Main Operations:"
-	@printf "  $(C_CYAN)%-20s$(C_RESET) %s\n" "install" "Interactive automated installation (steps 1 through 5)"
+	@printf "  $(C_CYAN)%-20s$(C_RESET) %s\n" "install" "Interactive automated installation (steps 1 through 6)"
+	@printf "  $(C_CYAN)%-20s$(C_RESET) %s\n" "setup-tools" "Deploy/update all CLI tools from files/tools/ to /usr/local/sbin"
 	@printf "  $(C_CYAN)%-20s$(C_RESET) %s\n" "configure-env" "Prompt and persist configuration to $(ENV_FILE)"
 	@printf "  $(C_CYAN)%-20s$(C_RESET) %s\n" "reboot" "Reboot machine to apply kernel and service updates"
 	@echo ""
@@ -53,6 +54,7 @@ help:
 	@printf "  $(C_GREEN)%-20s$(C_RESET) %s\n" "[Step 3] ldap" "Install and configure OpenLDAP (slapd)"
 	@printf "  $(C_GREEN)%-20s$(C_RESET) %s\n" "[Step 4] kerberos" "Install and configure MIT Kerberos KDC"
 	@printf "  $(C_GREEN)%-20s$(C_RESET) %s\n" "[Step 5] security" "Configure firewall (UFW), CLI tools & MOTD"
+	@printf "  $(C_GREEN)%-20s$(C_RESET) %s\n" "[Step 6] setup-tools" "Deploy/update auth-user, auth-backup & future tools"
 	@echo ""
 	@echo "🔧 Operations & Validation:"
 	@printf "  $(C_BLUE)%-20s$(C_RESET) %s\n" "resolv" "Write persistent static /etc/resolv.conf without touching IP/hostname"
@@ -141,7 +143,8 @@ install: check-root
 		bash $(SCRIPTS_DIR)/03_install_ldap.sh && \
 	KERBEROS_REALM="$$REALM_TO_USE" KERBEROS_KDC="$$HOST_TO_USE.$$DOM_TO_USE" KERBEROS_ADMIN_SERVER="$$HOST_TO_USE.$$DOM_TO_USE" \
 		bash $(SCRIPTS_DIR)/04_install_kerberos.sh && \
-	bash $(SCRIPTS_DIR)/05_configure_security.sh
+	bash $(SCRIPTS_DIR)/05_configure_security.sh && \
+	bash $(SCRIPTS_DIR)/06_setup_tools.sh
 	@echo ""
 	@echo "=============================================================================="
 	@echo "🎉 LPS Authentication Server installed successfully! Please reboot (sudo make reboot)."
@@ -167,6 +170,9 @@ kerberos: check-root
 
 security: check-root
 	@bash $(SCRIPTS_DIR)/05_configure_security.sh
+
+setup-tools: check-root
+	@bash $(SCRIPTS_DIR)/06_setup_tools.sh
 
 resolv: check-root
 	@systemctl stop systemd-resolved systemd-networkd NetworkManager dhcpcd 2>/dev/null || true

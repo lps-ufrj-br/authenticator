@@ -1,149 +1,975 @@
 #!/usr/bin/env python3
 """
-auth-user: Command-line tool to manage cluster users in Kerberos and LDAP
-Built with Typer and Rich. Supports -h and --help.
+auth-user: Unified CLI to manage LPS cluster users across OpenLDAP and MIT Kerberos.
+Built with Typer, Rich, Pydantic, and full typing.
+Supports local root passwordless OpenLDAP access via ldapi:/// (SASL EXTERNAL)
+or simple bind via LDAP_ADMIN_DN / LDAP_ADMIN_PASSWORD.
 """
 
-import sys
+import base64
+import json
 import os
+import re
+import secrets
+import shutil
 import subprocess
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any, Dict, List, Optional, Tuple
+
 import typer
+from pydantic import BaseModel, Field
 from rich.console import Console
 from rich.table import Table
 
 app = typer.Typer(
-    help="auth-user - Manage cluster users in Kerberos and LDAP.",
+    name="auth-user",
+    help="Manage cluster users in OpenLDAP and MIT Kerberos (list, create, update, reset-password, lock, unlock, delete, groups).",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
 console = Console()
+err_console = Console(stderr=True)
 
 
-def check_root():
+def _load_env_defaults() -> Dict[str, str]:
+    env_vars: Dict[str, str] = {}
+    for candidate in (Path("/etc/lps-auth/.env"), Path("config.env")):
+        if candidate.is_file():
+            for raw in candidate.read_text(encoding="utf-8", errors="ignore").splitlines():
+                line = raw.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                k, v = line.split("=", 1)
+                v = v.strip().strip('"').strip("'")
+                if "${" not in v:
+                    env_vars.setdefault(k.strip(), v)
+    return env_vars
+
+
+_ENV_DEFAULTS = _load_env_defaults()
+DEFAULT_LDAP_BASE_DN = os.environ.get(
+    "LDAP_BASE_DN", _ENV_DEFAULTS.get("LDAP_BASE_DN", "dc=lps,dc=ufrj,dc=br")
+)
+DEFAULT_PEOPLE_DN = f"ou=People,{DEFAULT_LDAP_BASE_DN}"
+DEFAULT_GROUP_DN = f"ou=group,{DEFAULT_LDAP_BASE_DN}"
+DEFAULT_KERBEROS_REALM = os.environ.get(
+    "KERBEROS_REALM", _ENV_DEFAULTS.get("KERBEROS_REALM", "LPS.UFRJ.BR")
+)
+DEFAULT_LDAP_URI = os.environ.get(
+    "LDAP_LOCAL_URI", _ENV_DEFAULTS.get("LDAP_LOCAL_URI", "ldapi:///")
+)
+DEFAULT_MIN_UID = 10000
+
+_PW_UPPER = "ABCDEFGHJKLMNPQRSTUVWXYZ"
+_PW_LOWER = "abcdefghijkmnopqrstuvwxyz"
+_PW_DIGITS = "23456789"
+_PW_ALPHABET = _PW_UPPER + _PW_LOWER + _PW_DIGITS
+
+SYSTEM_PRINCIPALS = {
+    "K/M",
+    "krbtgt",
+    "kadmin",
+    "kiprop",
+    "changepw",
+}
+
+
+class LdapGroupRecord(BaseModel):
+    cn: str
+    gid_number: Optional[int] = None
+    members: List[str] = Field(default_factory=list)
+
+
+class AuthUserRecord(BaseModel):
+    uid: str
+    dn: Optional[str] = None
+    cn: str = ""
+    given_name: str = ""
+    sn: str = ""
+    mail: Optional[str] = None
+    uid_number: Optional[int] = None
+    gid_number: Optional[int] = None
+    primary_group: Optional[str] = None
+    groups: List[str] = Field(default_factory=list)
+    home_directory: Optional[str] = None
+    login_shell: Optional[str] = None
+    in_ldap: bool = False
+    in_kerberos: bool = False
+    kerberos_principal: Optional[str] = None
+    kerberos_locked: bool = False
+
+
+class AuthUserListDump(BaseModel):
+    generated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    ldap_base_dn: str
+    kerberos_realm: str
+    total: int
+    inconsistent_count: int
+    users: List[AuthUserRecord] = Field(default_factory=list)
+
+
+class AuthCreateResult(BaseModel):
+    uid: str
+    dn: str
+    cn: str
+    mail: Optional[str] = None
+    uid_number: int
+    gid_number: int
+    primary_group: str
+    home_directory: str
+    login_shell: str
+    kerberos_principal: str
+    temporary_password: str
+    need_change: bool
+    ldap_created: bool
+    kerberos_created: bool
+    created_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class AuthActionResult(BaseModel):
+    uid: str
+    action: str
+    success: bool = True
+    details: Dict[str, Any] = Field(default_factory=dict)
+    timestamp: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+
+
+class GroupListDump(BaseModel):
+    generated_at: str = Field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    group_base_dn: str
+    total: int
+    groups: List[LdapGroupRecord] = Field(default_factory=list)
+
+
+def model_to_dict(model: BaseModel) -> Dict[str, Any]:
+    if hasattr(model, "model_dump"):
+        return model.model_dump(mode="json")
+    return json.loads(model.json())
+
+
+def model_to_json(model: BaseModel, indent: int = 2) -> str:
+    return json.dumps(model_to_dict(model), indent=indent)
+
+
+def check_root() -> None:
     if os.geteuid() != 0:
-        console.print("[bold red]Error:[/bold red] This command must be executed as root (or with sudo).")
+        err_console.print("[bold red]Error:[/bold red] This command must be executed as root (or with sudo).")
         raise typer.Exit(code=1)
 
 
-@app.command("list")
-def list_users():
-    """List all Kerberos principals and active cluster accounts."""
-    check_root()
-    console.print("[bold blue]Fetching Kerberos principals...[/bold blue]")
-    res = subprocess.run(
-        ["kadmin.local", "-q", "list_principals"],
+def generate_random_password(length: int = 16) -> str:
+    if length < 8:
+        raise ValueError("Password length must be >= 8 characters.")
+    chars: List[str] = [
+        secrets.choice(_PW_UPPER),
+        secrets.choice(_PW_LOWER),
+        secrets.choice(_PW_DIGITS),
+    ]
+    chars.extend(secrets.choice(_PW_ALPHABET) for _ in range(length - len(chars)))
+    secrets.SystemRandom().shuffle(chars)
+    return "".join(chars)
+
+
+def validate_username(username: str) -> str:
+    clean = username.strip().lower()
+    if not re.match(r"^[a-z][a-z0-9._-]{1,31}$", clean):
+        raise ValueError(
+            f"Invalid username '{username}': use lowercase letters, digits, '.', '_' or '-' (e.g. 'joao.pinto')."
+        )
+    return clean
+
+
+def _escape_dn_value(val: str) -> str:
+    specials = r',+"\<>;='
+    out = []
+    for i, ch in enumerate(val):
+        if ch in specials or (i == 0 and ch in (" ", "#")) or (i == len(val) - 1 and ch == " "):
+            out.append("\\" + ch)
+        else:
+            out.append(ch)
+    return "".join(out)
+
+
+def _ldif_attr(attr: str, value: str) -> str:
+    needs_b64 = (
+        not value
+        or value[0] in (" ", ":", "<")
+        or value[-1] == " "
+        or any(ord(c) < 32 or ord(c) > 126 for c in value)
+    )
+    if needs_b64:
+        b64 = base64.b64encode(value.encode("utf-8")).decode("ascii")
+        return f"{attr}:: {b64}"
+    return f"{attr}: {value}"
+
+
+def parse_ldif(text: str) -> List[Tuple[str, Dict[str, List[str]]]]:
+    """Parse ldapsearch -o ldif-wrap=no output (handles line folding and base64 :: values)."""
+    unfolded: List[str] = []
+    for raw_line in text.splitlines():
+        if raw_line.startswith(" ") and unfolded:
+            unfolded[-1] += raw_line[1:]
+        else:
+            unfolded.append(raw_line)
+
+    entries: List[Tuple[str, Dict[str, List[str]]]] = []
+    current_dn: Optional[str] = None
+    current_attrs: Dict[str, List[str]] = {}
+
+    def flush() -> None:
+        nonlocal current_dn, current_attrs
+        if current_dn is not None:
+            entries.append((current_dn, current_attrs))
+        current_dn = None
+        current_attrs = {}
+
+    for line in unfolded:
+        if not line.strip():
+            flush()
+            continue
+        if line.startswith("#"):
+            continue
+        if ":: " in line:
+            key, b64val = line.split(":: ", 1)
+            val = base64.b64decode(b64val.strip()).decode("utf-8", errors="replace")
+        elif ": " in line:
+            key, val = line.split(": ", 1)
+        else:
+            continue
+
+        key_lower = key.strip().lower()
+        if key_lower == "dn":
+            flush()
+            current_dn = val.strip()
+        elif current_dn is not None:
+            current_attrs.setdefault(key_lower, []).append(val.strip())
+
+    flush()
+    return entries
+
+
+def _ldap_auth_args(
+    ldap_uri: str,
+    bind_dn: Optional[str] = None,
+    bind_password: Optional[str] = None,
+) -> List[str]:
+    if bind_dn:
+        args = ["-x", "-H", ldap_uri, "-D", bind_dn]
+        if bind_password is not None:
+            args.extend(["-w", bind_password])
+        return args
+    if ldap_uri.startswith("ldapi://"):
+        return ["-Q", "-Y", "EXTERNAL", "-H", ldap_uri]
+    return ["-x", "-H", ldap_uri]
+
+
+def _ensure_local_root_mdb_acl(ldap_uri: str) -> None:
+    """
+    Ensure local root (gidNumber=0+uidNumber=0 via ldapi:/// EXTERNAL) has manage
+    access on olcDatabase={1}mdb,cn=config so auth-user can modify dc=lps,dc=ufrj,dc=br
+    without storing the cn=admin password in plaintext.
+    """
+    if not ldap_uri.startswith("ldapi://"):
+        return
+    check = subprocess.run(
+        ["ldapsearch", "-Q", "-Y", "EXTERNAL", "-H", ldap_uri, "-b", "cn=config",
+         "(olcDatabase={1}mdb)", "olcAccess"],
         capture_output=True,
         text=True,
     )
-    if res.returncode != 0:
-        console.print(f"[bold red]Error executing kadmin.local:[/bold red]\n{res.stderr}")
-        raise typer.Exit(code=1)
+    if check.returncode != 0:
+        return
+    if "gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth" in check.stdout:
+        return
 
-    lines = res.stdout.strip().split("\n")
-    principals = []
-    for line in lines:
-        line = line.strip()
+    ldif = (
+        "dn: olcDatabase={1}mdb,cn=config\n"
+        "changetype: modify\n"
+        "add: olcAccess\n"
+        "olcAccess: {0}to * by dn.exact=gidNumber=0+uidNumber=0,cn=peercred,cn=external,cn=auth manage by * break\n"
+    )
+    subprocess.run(
+        ["ldapmodify", "-Q", "-Y", "EXTERNAL", "-H", ldap_uri],
+        input=ldif,
+        capture_output=True,
+        text=True,
+    )
+
+
+def ldap_search(
+    base_dn: str,
+    search_filter: str,
+    attrs: List[str],
+    ldap_uri: str = DEFAULT_LDAP_URI,
+    bind_dn: Optional[str] = None,
+    bind_password: Optional[str] = None,
+) -> List[Tuple[str, Dict[str, List[str]]]]:
+    if not shutil.which("ldapsearch"):
+        raise RuntimeError("'ldapsearch' (ldap-utils) is not installed on this server.")
+    cmd = (
+        ["ldapsearch", "-LLL", "-o", "ldif-wrap=no"]
+        + _ldap_auth_args(ldap_uri, bind_dn, bind_password)
+        + ["-b", base_dn, search_filter]
+        + attrs
+    )
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"ldapsearch failed: {res.stderr.strip() or res.stdout.strip()}")
+    return parse_ldif(res.stdout)
+
+
+def ldap_apply_ldif(
+    tool: str,
+    ldif: str,
+    ldap_uri: str = DEFAULT_LDAP_URI,
+    bind_dn: Optional[str] = None,
+    bind_password: Optional[str] = None,
+) -> None:
+    if not shutil.which(tool):
+        raise RuntimeError(f"'{tool}' (ldap-utils) is not installed on this server.")
+    if not bind_dn and ldap_uri.startswith("ldapi://"):
+        _ensure_local_root_mdb_acl(ldap_uri)
+    cmd = [tool] + _ldap_auth_args(ldap_uri, bind_dn, bind_password)
+    res = subprocess.run(cmd, input=ldif, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"{tool} failed: {res.stderr.strip() or res.stdout.strip()}")
+
+
+def ldap_delete_dn(
+    dn: str,
+    ldap_uri: str = DEFAULT_LDAP_URI,
+    bind_dn: Optional[str] = None,
+    bind_password: Optional[str] = None,
+) -> None:
+    if not shutil.which("ldapdelete"):
+        raise RuntimeError("'ldapdelete' (ldap-utils) is not installed on this server.")
+    if not bind_dn and ldap_uri.startswith("ldapi://"):
+        _ensure_local_root_mdb_acl(ldap_uri)
+    cmd = ["ldapdelete"] + _ldap_auth_args(ldap_uri, bind_dn, bind_password) + [dn]
+    res = subprocess.run(cmd, capture_output=True, text=True)
+    if res.returncode != 0:
+        raise RuntimeError(f"ldapdelete failed: {res.stderr.strip() or res.stdout.strip()}")
+
+
+def fetch_ldap_groups(
+    group_base_dn: str = DEFAULT_GROUP_DN,
+    ldap_uri: str = DEFAULT_LDAP_URI,
+) -> List[LdapGroupRecord]:
+    raw_entries = ldap_search(
+        base_dn=group_base_dn,
+        search_filter="(objectClass=posixGroup)",
+        attrs=["cn", "gidNumber", "memberUid"],
+        ldap_uri=ldap_uri,
+    )
+    groups: List[LdapGroupRecord] = []
+    for _, attrs in raw_entries:
+        cn = (attrs.get("cn") or [""])[0]
+        if not cn:
+            continue
+        gid_s = (attrs.get("gidnumber") or [""])[0]
+        gid_num = int(gid_s) if gid_s.isdigit() else None
+        members = sorted(set(attrs.get("memberuid") or []))
+        groups.append(LdapGroupRecord(cn=cn, gid_number=gid_num, members=members))
+    groups.sort(key=lambda g: (g.gid_number or 999999, g.cn))
+    return groups
+
+
+def fetch_ldap_people(
+    people_dn: str = DEFAULT_PEOPLE_DN,
+    ldap_uri: str = DEFAULT_LDAP_URI,
+) -> Dict[str, AuthUserRecord]:
+    raw_entries = ldap_search(
+        base_dn=people_dn,
+        search_filter="(objectClass=posixAccount)",
+        attrs=["uid", "cn", "givenName", "sn", "mail", "uidNumber", "gidNumber", "homeDirectory", "loginShell"],
+        ldap_uri=ldap_uri,
+    )
+    users: Dict[str, AuthUserRecord] = {}
+    for dn, attrs in raw_entries:
+        uid = (attrs.get("uid") or [""])[0].strip()
+        if not uid:
+            continue
+        uid_s = (attrs.get("uidnumber") or [""])[0]
+        gid_s = (attrs.get("gidnumber") or [""])[0]
+        users[uid] = AuthUserRecord(
+            uid=uid,
+            dn=dn,
+            cn=(attrs.get("cn") or [""])[0],
+            given_name=(attrs.get("givenname") or [""])[0],
+            sn=(attrs.get("sn") or [""])[0],
+            mail=(attrs.get("mail") or [None])[0],
+            uid_number=int(uid_s) if uid_s.isdigit() else None,
+            gid_number=int(gid_s) if gid_s.isdigit() else None,
+            home_directory=(attrs.get("homedirectory") or [None])[0],
+            login_shell=(attrs.get("loginshell") or [None])[0],
+            in_ldap=True,
+        )
+    return users
+
+
+def kadmin_run(query: str) -> subprocess.CompletedProcess:
+    if not shutil.which("kadmin.local"):
+        raise RuntimeError("'kadmin.local' is not installed on this server.")
+    return subprocess.run(["kadmin.local", "-q", query], capture_output=True, text=True)
+
+
+def fetch_kerberos_user_principals(check_locked: bool = True) -> Dict[str, Tuple[str, bool]]:
+    """Return mapping uid -> (full_principal, is_locked) for non-service principals."""
+    res = kadmin_run("list_principals")
+    if res.returncode != 0:
+        raise RuntimeError(f"kadmin.local list_principals failed: {res.stderr.strip()}")
+
+    principals: Dict[str, Tuple[str, bool]] = {}
+    for raw in res.stdout.splitlines():
+        line = raw.strip()
         if not line or "Authenticating as principal" in line or line.startswith("kadmin.local:"):
             continue
-        principals.append(line)
+        if "@" not in line or "/" in line:
+            continue
+        uid = line.split("@", 1)[0].strip()
+        if uid in SYSTEM_PRINCIPALS or uid.startswith("krbtgt"):
+            continue
+        locked = False
+        if check_locked:
+            gp = kadmin_run(f"get_principal {uid}")
+            if gp.returncode == 0 and "DISALLOW_ALL_TIX" in gp.stdout:
+                locked = True
+        principals[uid] = (line, locked)
+    return principals
 
-    table = Table(title="Cluster Kerberos Principals", show_lines=False)
-    table.add_column("Principal", style="cyan bold")
-    table.add_column("Category", style="yellow")
 
-    for p in principals:
-        if p.endswith("/admin"):
-            cat = "Administrator"
-        elif p.startswith("host/"):
-            cat = "Host Service"
-        elif "@" in p and not "/" in p:
-            cat = "User Account"
+def collect_unified_users(
+    people_dn: str = DEFAULT_PEOPLE_DN,
+    group_dn: str = DEFAULT_GROUP_DN,
+    ldap_uri: str = DEFAULT_LDAP_URI,
+    check_locked: bool = True,
+) -> List[AuthUserRecord]:
+    ldap_users = fetch_ldap_people(people_dn=people_dn, ldap_uri=ldap_uri)
+    groups = fetch_ldap_groups(group_base_dn=group_dn, ldap_uri=ldap_uri)
+    gid_to_group = {g.gid_number: g.cn for g in groups if g.gid_number is not None}
+
+    krb_users = fetch_kerberos_user_principals(check_locked=check_locked)
+
+    all_uids = sorted(set(ldap_users.keys()) | set(krb_users.keys()), key=str.lower)
+    records: List[AuthUserRecord] = []
+
+    for uid in all_uids:
+        rec = ldap_users.get(uid) or AuthUserRecord(uid=uid)
+        if rec.gid_number is not None:
+            rec.primary_group = gid_to_group.get(rec.gid_number)
+        user_groups = [g.cn for g in groups if uid in g.members]
+        if rec.primary_group and rec.primary_group not in user_groups:
+            user_groups.insert(0, rec.primary_group)
+        rec.groups = user_groups
+
+        if uid in krb_users:
+            principal, locked = krb_users[uid]
+            rec.in_kerberos = True
+            rec.kerberos_principal = principal
+            rec.kerberos_locked = locked
+
+        records.append(rec)
+
+    return records
+
+
+def next_free_uid_number(ldap_users: Dict[str, AuthUserRecord]) -> int:
+    existing = [u.uid_number for u in ldap_users.values() if u.uid_number is not None]
+    return max(existing) + 1 if existing else DEFAULT_MIN_UID
+
+
+@app.command("list")
+def list_users(
+    only_inconsistent: bool = typer.Option(False, "--only-inconsistent", help="Show only users missing in LDAP or Kerberos"),
+    skip_lock_check: bool = typer.Option(False, "--fast", help="Skip per-user Kerberos lock check for faster listing"),
+    as_json: bool = typer.Option(False, "--json", help="Output unified user inventory as JSON"),
+    output: Optional[Path] = typer.Option(None, "-o", "--output", help="Save JSON output to file"),
+    ldap_uri: str = typer.Option(DEFAULT_LDAP_URI, "--ldap-uri", help="OpenLDAP URI (default: ldapi:///)"),
+) -> None:
+    """List all cluster users across OpenLDAP and Kerberos."""
+    check_root()
+    try:
+        records = collect_unified_users(ldap_uri=ldap_uri, check_locked=not skip_lock_check)
+    except Exception as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    inconsistent_count = sum(1 for r in records if not (r.in_ldap and r.in_kerberos))
+    if only_inconsistent:
+        records = [r for r in records if not (r.in_ldap and r.in_kerberos)]
+
+    if as_json or output is not None:
+        dump = AuthUserListDump(
+            ldap_base_dn=DEFAULT_LDAP_BASE_DN,
+            kerberos_realm=DEFAULT_KERBEROS_REALM,
+            total=len(records),
+            inconsistent_count=inconsistent_count,
+            users=records,
+        )
+        rendered = model_to_json(dump)
+        if output is not None:
+            output.parent.mkdir(parents=True, exist_ok=True)
+            output.write_text(rendered + "\n", encoding="utf-8")
+            console.print(f"[bold green]✔[/bold green] Saved {len(records)} user(s) to [cyan]{output}[/cyan]")
         else:
-            cat = "System / Service"
-        table.add_row(p, cat)
+            print(rendered)
+        return
 
+    if not records:
+        console.print("[yellow]No matching users found.[/yellow]")
+        return
+
+    table = Table(title=f"Cluster Users — OpenLDAP + Kerberos ({DEFAULT_KERBEROS_REALM})", show_lines=False)
+    table.add_column("Username", style="cyan bold", no_wrap=True)
+    table.add_column("Full Name", style="white")
+    table.add_column("UID", style="dim", justify="right")
+    table.add_column("Groups", style="magenta")
+    table.add_column("LDAP", style="bold")
+    table.add_column("Kerberos", style="bold")
+    table.add_column("Email", style="dim")
+
+    for r in records:
+        ldap_st = "[bold green]OK[/bold green]" if r.in_ldap else "[bold red]MISSING[/bold red]"
+        if not r.in_kerberos:
+            krb_st = "[bold red]MISSING[/bold red]"
+        elif r.kerberos_locked:
+            krb_st = "[bold yellow]LOCKED[/bold yellow]"
+        else:
+            krb_st = "[bold green]ACTIVE[/bold green]"
+        table.add_row(
+            r.uid,
+            r.cn or "-",
+            str(r.uid_number) if r.uid_number is not None else "-",
+            ",".join(r.groups) if r.groups else "-",
+            ldap_st,
+            krb_st,
+            r.mail or "-",
+        )
+
+    console.print(table)
+    console.print(f"[dim]Total: {len(records)} user(s) | Inconsistent: {inconsistent_count}[/dim]")
+
+
+@app.command("groups")
+def list_groups(
+    as_json: bool = typer.Option(False, "--json", help="Output POSIX groups as JSON"),
+    ldap_uri: str = typer.Option(DEFAULT_LDAP_URI, "--ldap-uri", help="OpenLDAP URI"),
+) -> None:
+    """List POSIX groups from OpenLDAP."""
+    check_root()
+    try:
+        groups = fetch_ldap_groups(ldap_uri=ldap_uri)
+    except Exception as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    if as_json:
+        print(model_to_json(GroupListDump(group_base_dn=DEFAULT_GROUP_DN, total=len(groups), groups=groups)))
+        return
+
+    table = Table(title=f"OpenLDAP POSIX Groups ({DEFAULT_GROUP_DN})")
+    table.add_column("Group (cn)", style="cyan bold")
+    table.add_column("GID", style="yellow", justify="right")
+    table.add_column("Members (memberUid)", style="white")
+    for g in groups:
+        table.add_row(g.cn, str(g.gid_number or "-"), ", ".join(g.members) if g.members else "-")
     console.print(table)
 
 
 @app.command("create")
 def create_user(
-    username: str = typer.Argument(..., help="Username for the new account"),
+    username: str = typer.Argument(..., help="Username in 'first.last' lowercase format (e.g., maria.silva)"),
+    first_name: Optional[str] = typer.Option(None, "--first-name", help="User first name (givenName)"),
+    last_name: Optional[str] = typer.Option(None, "--last-name", help="User last name (sn)"),
+    mail: Optional[str] = typer.Option(None, "--mail", help="User email address"),
+    group: str = typer.Option("lps", "--group", help="Primary POSIX group name in ou=group"),
+    extra_groups: Optional[List[str]] = typer.Option(None, "--extra-group", help="Additional POSIX groups to add memberUid"),
+    shell: str = typer.Option("/bin/bash", "--shell", help="Login shell"),
+    uid_number: Optional[int] = typer.Option(None, "--uid-number", help="Explicit uidNumber (auto-allocated if omitted)"),
     policy: str = typer.Option("user", "-p", "--policy", help="Kerberos password policy (user, admin, host)"),
-    initial_password: str = typer.Option("changemen0w", "--password", help="Temporary initial password"),
+    password: Optional[str] = typer.Option(None, "--password", help="Initial temporary password (random if omitted)"),
+    random_password: bool = typer.Option(False, "--random-password", help="Generate a random 16-char temporary password"),
     need_change: bool = typer.Option(True, "--need-change/--no-need-change", help="Force password change on first login"),
-):
-    """Create a new Kerberos principal for a user."""
+    kerberos_only: bool = typer.Option(False, "--kerberos-only", help="Create only Kerberos principal (skip OpenLDAP)"),
+    ldap_only: bool = typer.Option(False, "--ldap-only", help="Create only OpenLDAP account (skip Kerberos)"),
+    as_json: bool = typer.Option(False, "--json", help="Print creation result as JSON"),
+    ldap_uri: str = typer.Option(DEFAULT_LDAP_URI, "--ldap-uri", help="OpenLDAP URI"),
+) -> None:
+    """Create a cluster user in OpenLDAP and Kerberos."""
     check_root()
-    username = username.strip().lower()
-
-    console.print(f"[bold blue]Creating user principal '{username}' in Kerberos...[/bold blue]")
-    cmd = ["kadmin.local", "-q"]
-    kadmin_cmd = f"add_principal -policy {policy} -pw {initial_password}"
-    if need_change:
-        kadmin_cmd += " +needchange"
-    kadmin_cmd += f" {username}"
-
-    cmd.append(kadmin_cmd)
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode == 0:
-        console.print(f"[bold green]✔[/bold green] Principal '{username}' created successfully!")
-        console.print(f"Temporary password set to: [bold yellow]{initial_password}[/bold yellow]")
-        if need_change:
-            console.print("[dim]User will be prompted to change password upon first login.[/dim]")
-    else:
-        console.print(f"[bold red]Failed to create principal:[/bold red]\n{res.stderr}")
+    try:
+        uid = validate_username(username)
+    except ValueError as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
         raise typer.Exit(code=1)
 
-
-@app.command("delete")
-def delete_user(
-    username: str = typer.Argument(..., help="Username / principal to remove"),
-    force: bool = typer.Option(False, "-f", "--force", help="Force removal without confirmation"),
-):
-    """Delete a Kerberos principal."""
-    check_root()
-    username = username.strip().lower()
-
-    if not force:
-        confirm = typer.confirm(f"Are you sure you want to permanently delete principal '{username}'?")
-        if not confirm:
-            console.print("[yellow]Aborted.[/yellow]")
-            raise typer.Exit(code=0)
-
-    console.print(f"[bold red]Deleting principal '{username}'...[/bold red]")
-    cmd = ["kadmin.local", "-q", f"delete_principal -force {username}"]
-    res = subprocess.run(cmd, capture_output=True, text=True)
-    if res.returncode == 0:
-        console.print(f"[bold green]✔[/bold green] Principal '{username}' deleted.")
-    else:
-        console.print(f"[bold red]Failed to delete principal:[/bold red]\n{res.stderr}")
+    if kerberos_only and ldap_only:
+        err_console.print("[bold red]Error:[/bold red] Cannot combine --kerberos-only and --ldap-only.")
         raise typer.Exit(code=1)
+
+    if not kerberos_only and (not first_name or not last_name):
+        # Fallback split from uid if omitted? Better to require explicit names for LDAP consistency.
+        err_console.print("[bold red]Error:[/bold red] --first-name and --last-name are required when creating an LDAP account.")
+        raise typer.Exit(code=1)
+
+    fn = (first_name or uid.split(".")[0]).strip()
+    ln = (last_name or (uid.split(".")[-1] if "." in uid else uid)).strip()
+    full_name = f"{fn} {ln}".strip()
+    home_dir = f"/home/{uid}"
+
+    initial_pw = password
+    if initial_pw is None or random_password:
+        initial_pw = generate_random_password(16)
+
+    ldap_created = False
+    krb_created = False
+    allocated_uid = uid_number or 0
+    resolved_gid = 10000
+    user_dn = f"cn={_escape_dn_value(full_name)},{DEFAULT_PEOPLE_DN}"
+
+    try:
+        if not kerberos_only:
+            existing_ldap = fetch_ldap_people(ldap_uri=ldap_uri)
+            if uid in existing_ldap:
+                raise RuntimeError(f"LDAP user '{uid}' already exists ({existing_ldap[uid].dn}).")
+
+            groups = fetch_ldap_groups(ldap_uri=ldap_uri)
+            grp_map = {g.cn: g for g in groups}
+            if group not in grp_map or grp_map[group].gid_number is None:
+                raise RuntimeError(f"Primary POSIX group '{group}' not found under {DEFAULT_GROUP_DN}.")
+            resolved_gid = grp_map[group].gid_number or 10000
+            allocated_uid = uid_number if uid_number is not None else next_free_uid_number(existing_ldap)
+
+            ldif_lines = [
+                f"dn: {user_dn}",
+                "objectClass: posixAccount",
+                "objectClass: inetOrgPerson",
+                "objectClass: organizationalPerson",
+                "objectClass: person",
+                _ldif_attr("uid", uid),
+                _ldif_attr("cn", full_name),
+                _ldif_attr("givenName", fn),
+                _ldif_attr("sn", ln),
+                f"uidNumber: {allocated_uid}",
+                f"gidNumber: {resolved_gid}",
+                _ldif_attr("homeDirectory", home_dir),
+                _ldif_attr("loginShell", shell),
+            ]
+            if mail:
+                ldif_lines.append(_ldif_attr("mail", mail.strip()))
+
+            ldap_apply_ldif("ldapadd", "\n".join(ldif_lines) + "\n", ldap_uri=ldap_uri)
+            ldap_created = True
+
+            for extra_g in extra_groups or []:
+                eg = extra_g.strip()
+                if not eg or eg == group:
+                    continue
+                if eg not in grp_map:
+                    raise RuntimeError(f"Extra POSIX group '{eg}' not found under {DEFAULT_GROUP_DN}.")
+                mod_ldif = (
+                    f"dn: cn={_escape_dn_value(eg)},{DEFAULT_GROUP_DN}\n"
+                    "changetype: modify\n"
+                    "add: memberUid\n"
+                    f"memberUid: {uid}\n"
+                )
+                ldap_apply_ldif("ldapmodify", mod_ldif, ldap_uri=ldap_uri)
+
+        if not ldap_only:
+            # Verify principal doesn't already exist
+            check_p = kadmin_run(f"get_principal {uid}")
+            if check_p.returncode == 0 and "Principal:" in check_p.stdout:
+                raise RuntimeError(f"Kerberos principal '{uid}' already exists.")
+
+            kadmin_cmd = f"add_principal -policy {policy} -pw {initial_pw}"
+            if need_change:
+                kadmin_cmd += " +needchange"
+            kadmin_cmd += f" {uid}"
+            res = kadmin_run(kadmin_cmd)
+            if res.returncode != 0:
+                raise RuntimeError(f"Kerberos add_principal failed: {res.stderr.strip()}")
+            krb_created = True
+
+    except Exception as exc:
+        # Roll back newly created LDAP entry if Kerberos creation failed
+        if ldap_created and not krb_created and not ldap_only:
+            try:
+                ldap_delete_dn(user_dn, ldap_uri=ldap_uri)
+            except Exception:
+                pass
+        err_console.print(f"[bold red]Error creating user '{uid}':[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    result = AuthCreateResult(
+        uid=uid,
+        dn=user_dn,
+        cn=full_name,
+        mail=mail.strip() if mail else None,
+        uid_number=allocated_uid,
+        gid_number=resolved_gid,
+        primary_group=group,
+        home_directory=home_dir,
+        login_shell=shell,
+        kerberos_principal=f"{uid}@{DEFAULT_KERBEROS_REALM}",
+        temporary_password=initial_pw,
+        need_change=need_change,
+        ldap_created=ldap_created,
+        kerberos_created=krb_created,
+    )
+
+    if as_json:
+        print(model_to_json(result))
+    else:
+        console.print(f"[bold green]✔[/bold green] User [cyan]{uid}[/cyan] created (LDAP={ldap_created}, Kerberos={krb_created})!")
+        console.print(f"  Full Name : {result.cn} (UID={result.uid_number}, GID={result.gid_number})")
+        if result.mail:
+            console.print(f"  Email     : {result.mail}")
+        if krb_created:
+            console.print(f"  Temp Pass : [bold yellow]{result.temporary_password}[/bold yellow] (need_change={need_change})")
+
+
+@app.command("update")
+def update_user(
+    username: str = typer.Argument(..., help="Existing username (uid)"),
+    first_name: Optional[str] = typer.Option(None, "--first-name", help="New first name (givenName)"),
+    last_name: Optional[str] = typer.Option(None, "--last-name", help="New last name (sn)"),
+    mail: Optional[str] = typer.Option(None, "--mail", help="New email address"),
+    shell: Optional[str] = typer.Option(None, "--shell", help="New login shell"),
+    add_group: Optional[List[str]] = typer.Option(None, "--add-group", help="Add user to POSIX group(s)"),
+    remove_group: Optional[List[str]] = typer.Option(None, "--remove-group", help="Remove user from POSIX group(s)"),
+    as_json: bool = typer.Option(False, "--json", help="Print result as JSON"),
+    ldap_uri: str = typer.Option(DEFAULT_LDAP_URI, "--ldap-uri", help="OpenLDAP URI"),
+) -> None:
+    """Update LDAP attributes or POSIX group memberships for an existing user."""
+    check_root()
+    try:
+        uid = validate_username(username)
+        ldap_users = fetch_ldap_people(ldap_uri=ldap_uri)
+        if uid not in ldap_users or not ldap_users[uid].dn:
+            raise RuntimeError(f"LDAP user '{uid}' not found.")
+        rec = ldap_users[uid]
+
+        mods: List[str] = []
+        updated_fields: Dict[str, Any] = {}
+
+        if first_name is not None:
+            mods.append(f"replace: givenName\n{_ldif_attr('givenName', first_name.strip())}")
+            updated_fields["givenName"] = first_name.strip()
+        if last_name is not None:
+            mods.append(f"replace: sn\n{_ldif_attr('sn', last_name.strip())}")
+            updated_fields["sn"] = last_name.strip()
+        if mail is not None:
+            mods.append(f"replace: mail\n{_ldif_attr('mail', mail.strip())}")
+            updated_fields["mail"] = mail.strip()
+        if shell is not None:
+            mods.append(f"replace: loginShell\n{_ldif_attr('loginShell', shell.strip())}")
+            updated_fields["loginShell"] = shell.strip()
+
+        if mods:
+            ldif = f"dn: {rec.dn}\nchangetype: modify\n" + "\n-\n".join(mods) + "\n"
+            ldap_apply_ldif("ldapmodify", ldif, ldap_uri=ldap_uri)
+
+        groups = {g.cn: g for g in fetch_ldap_groups(ldap_uri=ldap_uri)}
+        added_groups: List[str] = []
+        removed_groups: List[str] = []
+
+        for gname in add_group or []:
+            g = gname.strip()
+            if g not in groups:
+                raise RuntimeError(f"Group '{g}' not found in {DEFAULT_GROUP_DN}.")
+            if uid not in groups[g].members:
+                mod_ldif = (
+                    f"dn: cn={_escape_dn_value(g)},{DEFAULT_GROUP_DN}\n"
+                    "changetype: modify\n"
+                    "add: memberUid\n"
+                    f"memberUid: {uid}\n"
+                )
+                ldap_apply_ldif("ldapmodify", mod_ldif, ldap_uri=ldap_uri)
+                added_groups.append(g)
+
+        for gname in remove_group or []:
+            g = gname.strip()
+            if g in groups and uid in groups[g].members:
+                mod_ldif = (
+                    f"dn: cn={_escape_dn_value(g)},{DEFAULT_GROUP_DN}\n"
+                    "changetype: modify\n"
+                    "delete: memberUid\n"
+                    f"memberUid: {uid}\n"
+                )
+                ldap_apply_ldif("ldapmodify", mod_ldif, ldap_uri=ldap_uri)
+                removed_groups.append(g)
+
+        if added_groups:
+            updated_fields["added_groups"] = added_groups
+        if removed_groups:
+            updated_fields["removed_groups"] = removed_groups
+
+    except Exception as exc:
+        err_console.print(f"[bold red]Error updating '{username}':[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    res = AuthActionResult(uid=uid, action="update", details=updated_fields)
+    if as_json:
+        print(model_to_json(res))
+    else:
+        console.print(f"[bold green]✔[/bold green] Updated LDAP user [cyan]{uid}[/cyan]: {updated_fields or 'no changes'}")
 
 
 @app.command("reset-password")
 def reset_password(
-    username: str = typer.Argument(..., help="Username / principal"),
-    new_password: str = typer.Option("changemen0w", "-p", "--password", help="New temporary password"),
+    username: str = typer.Argument(..., help="Username / Kerberos principal"),
+    new_password: Optional[str] = typer.Option(None, "-p", "--password", help="New temporary password (random if omitted)"),
+    random_password: bool = typer.Option(False, "--random-password", help="Generate a random 16-char temporary password"),
     need_change: bool = typer.Option(True, "--need-change/--no-need-change", help="Force password change on next login"),
-):
-    """Reset the password of an existing principal."""
+    as_json: bool = typer.Option(False, "--json", help="Print result as JSON"),
+) -> None:
+    """Reset the Kerberos password of an existing user."""
     check_root()
-    username = username.strip().lower()
-
-    console.print(f"[bold blue]Resetting password for principal '{username}'...[/bold blue]")
-    kadmin_cmd = f"change_password -pw {new_password}"
-    if need_change:
-        kadmin_cmd += f" {username}; modify_principal +needchange {username}"
-    else:
-        kadmin_cmd += f" {username}"
-
-    res = subprocess.run(["kadmin.local", "-q", kadmin_cmd], capture_output=True, text=True)
-    if res.returncode == 0:
-        console.print(f"[bold green]✔[/bold green] Password for '{username}' reset successfully.")
-        console.print(f"Temporary password: [bold yellow]{new_password}[/bold yellow]")
-    else:
-        console.print(f"[bold red]Failed to reset password:[/bold red]\n{res.stderr}")
+    try:
+        uid = validate_username(username)
+    except ValueError as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
         raise typer.Exit(code=1)
+
+    pw = new_password
+    if pw is None or random_password:
+        pw = generate_random_password(16)
+
+    res1 = kadmin_run(f"change_password -pw {pw} {uid}")
+    if res1.returncode != 0:
+        err_console.print(f"[bold red]Failed to reset password for '{uid}':[/bold red] {res1.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+    if need_change:
+        res2 = kadmin_run(f"modify_principal +needchange {uid}")
+        if res2.returncode != 0:
+            err_console.print(f"[bold red]Warning: password changed but +needchange failed:[/bold red] {res2.stderr.strip()}")
+
+    out = AuthActionResult(
+        uid=uid,
+        action="reset-password",
+        details={"temporary_password": pw, "need_change": need_change},
+    )
+    if as_json:
+        print(model_to_json(out))
+    else:
+        console.print(f"[bold green]✔[/bold green] Password for [cyan]{uid}[/cyan] reset successfully.")
+        console.print(f"  Temporary password: [bold yellow]{pw}[/bold yellow] (need_change={need_change})")
+
+
+@app.command("lock")
+def lock_user(
+    username: str = typer.Argument(..., help="Username to lock in Kerberos"),
+    as_json: bool = typer.Option(False, "--json", help="Print result as JSON"),
+) -> None:
+    """Disable Kerberos ticket issuance (-allow_tix) without deleting LDAP or home directory."""
+    check_root()
+    try:
+        uid = validate_username(username)
+    except ValueError as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    res = kadmin_run(f"modify_principal -allow_tix {uid}")
+    if res.returncode != 0:
+        err_console.print(f"[bold red]Failed to lock '{uid}':[/bold red] {res.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+    out = AuthActionResult(uid=uid, action="lock", details={"kerberos_locked": True})
+    if as_json:
+        print(model_to_json(out))
+    else:
+        console.print(f"[bold yellow]🔒[/bold yellow] Principal [cyan]{uid}[/cyan] locked (-allow_tix).")
+
+
+@app.command("unlock")
+def unlock_user(
+    username: str = typer.Argument(..., help="Username to unlock in Kerberos"),
+    as_json: bool = typer.Option(False, "--json", help="Print result as JSON"),
+) -> None:
+    """Re-enable Kerberos ticket issuance (+allow_tix) for a locked user."""
+    check_root()
+    try:
+        uid = validate_username(username)
+    except ValueError as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    res = kadmin_run(f"modify_principal +allow_tix {uid}")
+    if res.returncode != 0:
+        err_console.print(f"[bold red]Failed to unlock '{uid}':[/bold red] {res.stderr.strip()}")
+        raise typer.Exit(code=1)
+
+    out = AuthActionResult(uid=uid, action="unlock", details={"kerberos_locked": False})
+    if as_json:
+        print(model_to_json(out))
+    else:
+        console.print(f"[bold green]🔓[/bold green] Principal [cyan]{uid}[/cyan] unlocked (+allow_tix).")
+
+
+@app.command("delete")
+def delete_user(
+    username: str = typer.Argument(..., help="Username to delete"),
+    keep_ldap: bool = typer.Option(False, "--keep-ldap", help="Keep OpenLDAP entry (delete Kerberos only)"),
+    keep_krb: bool = typer.Option(False, "--keep-krb", help="Keep Kerberos principal (delete OpenLDAP only)"),
+    force: bool = typer.Option(False, "-f", "--force", help="Skip confirmation prompt"),
+    as_json: bool = typer.Option(False, "--json", help="Print result as JSON"),
+    ldap_uri: str = typer.Option(DEFAULT_LDAP_URI, "--ldap-uri", help="OpenLDAP URI"),
+) -> None:
+    """Permanently delete a user from Kerberos and/or OpenLDAP."""
+    check_root()
+    try:
+        uid = validate_username(username)
+    except ValueError as exc:
+        err_console.print(f"[bold red]Error:[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    if not force:
+        if not typer.confirm(f"Permanently delete '{uid}' (LDAP={not keep_ldap}, Kerberos={not keep_krb})?"):
+            console.print("[yellow]Aborted.[/yellow]")
+            raise typer.Exit(code=0)
+
+    krb_deleted = False
+    ldap_deleted = False
+
+    try:
+        if not keep_krb:
+            res = kadmin_run(f"delete_principal -force {uid}")
+            if res.returncode == 0:
+                krb_deleted = True
+            elif "does not exist" not in res.stderr.lower():
+                raise RuntimeError(f"Kerberos delete_principal failed: {res.stderr.strip()}")
+
+        if not keep_ldap:
+            ldap_users = fetch_ldap_people(ldap_uri=ldap_uri)
+            if uid in ldap_users and ldap_users[uid].dn:
+                # Remove from any POSIX groups first
+                for g in fetch_ldap_groups(ldap_uri=ldap_uri):
+                    if uid in g.members:
+                        mod_ldif = (
+                            f"dn: cn={_escape_dn_value(g.cn)},{DEFAULT_GROUP_DN}\n"
+                            "changetype: modify\n"
+                            "delete: memberUid\n"
+                            f"memberUid: {uid}\n"
+                        )
+                        ldap_apply_ldif("ldapmodify", mod_ldif, ldap_uri=ldap_uri)
+                ldap_delete_dn(ldap_users[uid].dn, ldap_uri=ldap_uri)
+                ldap_deleted = True
+    except Exception as exc:
+        err_console.print(f"[bold red]Error deleting '{uid}':[/bold red] {exc}")
+        raise typer.Exit(code=1)
+
+    out = AuthActionResult(
+        uid=uid,
+        action="delete",
+        details={"kerberos_deleted": krb_deleted, "ldap_deleted": ldap_deleted},
+    )
+    if as_json:
+        print(model_to_json(out))
+    else:
+        console.print(f"[bold green]✔[/bold green] Deleted [cyan]{uid}[/cyan] (LDAP={ldap_deleted}, Kerberos={krb_deleted}).")
 
 
 if __name__ == "__main__":
