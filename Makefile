@@ -36,7 +36,7 @@ DEFAULT_LOCAL_DIR ?= $(shell awk -F'=' '/^LOCAL_DATA_DIR=/ {gsub(/["$${}]/, "");
 DEFAULT_NFS_MP    ?= $(shell awk -F'=' '/^NFS_MARKETPLACE=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "10.1.1.202:/volume1/market_place")
 DEFAULT_ADMIN     ?= $(shell awk -F'=' '/^ADMIN_USER=/ {gsub(/["$${}]/, ""); split($$2, a, ":-"); print (length(a)>1 ? a[2] : a[1])}' $(ENV_FILE) 2>/dev/null || echo "cluster")
 
-.PHONY: help check-root install network base ldap kerberos security configure-env test status dump restore reboot clean
+.PHONY: help check-root install network base ldap kerberos security resolv configure-env test status dump restore reboot clean
 
 help:
 	@echo "=============================================================================="
@@ -55,6 +55,7 @@ help:
 	@printf "  $(C_GREEN)%-20s$(C_RESET) %s\n" "[Step 5] security" "Configure firewall (UFW), CLI tools & MOTD"
 	@echo ""
 	@echo "🔧 Operations & Validation:"
+	@printf "  $(C_BLUE)%-20s$(C_RESET) %s\n" "resolv" "Write persistent static /etc/resolv.conf without touching IP/hostname"
 	@printf "  $(C_BLUE)%-20s$(C_RESET) %s\n" "dump" "Dump LDAP and Kerberos databases via auth-backup"
 	@printf "  $(C_BLUE)%-20s$(C_RESET) %s\n" "restore" "Restore LDAP and Kerberos databases from files/data"
 	@printf "  $(C_BLUE)%-20s$(C_RESET) %s\n" "status" "Show OpenLDAP and Kerberos service status"
@@ -166,6 +167,17 @@ kerberos: check-root
 
 security: check-root
 	@bash $(SCRIPTS_DIR)/05_configure_security.sh
+
+resolv: check-root
+	@systemctl stop systemd-resolved systemd-networkd NetworkManager dhcpcd 2>/dev/null || true
+	@systemctl disable systemd-resolved systemd-networkd NetworkManager dhcpcd 2>/dev/null || true
+	@if [ -f /etc/dhcpcd.conf ] && ! grep -q "^nohook resolv.conf" /etc/dhcpcd.conf; then echo "nohook resolv.conf" >> /etc/dhcpcd.conf; fi
+	@chattr -i /etc/resolv.conf 2>/dev/null || true
+	@[ -L /etc/resolv.conf ] && rm -f /etc/resolv.conf || true
+	@printf "search lps.ufrj.br\nnameserver 146.164.147.2\nnameserver 1.1.1.1\nnameserver 8.8.8.8\n" > /etc/resolv.conf
+	@chmod 0644 /etc/resolv.conf
+	@chattr +i /etc/resolv.conf 2>/dev/null || true
+	@echo "✅ Persistent /etc/resolv.conf configured and locked (chattr +i)."
 
 test:
 	@bash tests/test_in_docker.sh

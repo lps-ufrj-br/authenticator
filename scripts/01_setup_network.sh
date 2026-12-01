@@ -51,6 +51,8 @@ fi
 
 # Configure /etc/network/interfaces
 echo "[+] Writing static network configuration to /etc/network/interfaces..."
+mkdir -p /etc/network/interfaces.d
+rm -f /etc/network/interfaces.d/*
 cat <<EOF > /etc/network/interfaces
 # Network interfaces configuration
 source /etc/network/interfaces.d/*
@@ -74,7 +76,11 @@ if [[ ! -f /.dockerenv ]]; then
     systemctl disable systemd-resolved systemd-networkd NetworkManager dhcpcd 2>/dev/null || true
     dhclient -r "${INTERFACE}" 2>/dev/null || true
     killall dhclient dhcpcd 2>/dev/null || true
+    if [[ -f /etc/dhcpcd.conf ]] && ! grep -q "^nohook resolv.conf" /etc/dhcpcd.conf; then
+        echo "nohook resolv.conf" >> /etc/dhcpcd.conf
+    fi
 fi
+chattr -i /etc/resolv.conf 2>/dev/null || true
 if [[ -L /etc/resolv.conf ]]; then
     rm -f /etc/resolv.conf
 fi
@@ -85,6 +91,9 @@ nameserver 1.1.1.1
 nameserver 8.8.8.8
 EOF
 chmod 0644 /etc/resolv.conf
+if [[ ! -f /.dockerenv ]]; then
+    chattr +i /etc/resolv.conf 2>/dev/null || true
+fi
 
 # Kernel parameters
 echo "[+] Tuning kernel panic parameters in /etc/sysctl.d/99-auth-server.conf..."
